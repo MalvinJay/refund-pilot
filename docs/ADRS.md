@@ -1,0 +1,59 @@
+# Architecture Decision Records (ADRs)
+
+This document records material architectural decisions. Add new decisions rather than silently changing established ones.
+
+## ADR-001: Use a modular monolith for the MVP
+
+- **Status:** Accepted
+- **Decision:** Build one TypeScript backend organized into business modules, with separately deployable API and worker processes from the same codebase.
+- **Context:** The product has meaningful domain complexity but does not initially require independently scaled microservices.
+- **Consequences:** Simpler local development, transactions, testing, and deployment. Module boundaries must be enforced to avoid a monolith becoming tightly coupled.
+
+## ADR-002: Backend is the authority for financial operations
+
+- **Status:** Accepted
+- **Decision:** Refund eligibility, approval validation, refund state, idempotency, and provider execution belong to backend domain services.
+- **Context:** n8n and LLMs are useful orchestration and reasoning tools but are not suitable authorities for financial state.
+- **Consequences:** n8n calls authenticated backend endpoints. Payment credentials and payment execution are never exposed to the model or browser.
+
+## ADR-003: Human approval required for MVP refunds
+
+- **Status:** Accepted
+- **Decision:** Every refund requires an authenticated, authorized human approval bound to a transaction, amount, currency, and policy evaluation.
+- **Context:** Automated financial decisions require safeguards and a reliable audit trail.
+- **Consequences:** No autonomous refund approval in the MVP. Material changes invalidate approval.
+
+## ADR-004: Deterministic refund policy engine
+
+- **Status:** Accepted
+- **Decision:** Refund eligibility is computed by versioned backend rules, not by an LLM.
+- **Context:** Policy decisions must be reproducible, testable, and explainable.
+- **Consequences:** AI may summarize or recommend but cannot override the policy result.
+
+## ADR-005: Provider adapter with Paystack as initial candidate
+
+- **Status:** Accepted with validation gate
+- **Decision:** Define a provider-neutral payment interface and investigate Paystack first for the initial adapter.
+- **Context:** The system should not couple its refund domain to one payment API. Paystack is a practical initial candidate, but capabilities must be confirmed against current documentation and sandbox behavior.
+- **Consequences:** Complete a capability spike before implementing live refund calls. Document provider-specific limitations and reconciliation semantics.
+
+## ADR-006: PostgreSQL is the system of record; Redis is not
+
+- **Status:** Accepted
+- **Decision:** Persist cases, approvals, policy evaluations, refund operations, provider events, and audit events in PostgreSQL. Use Redis only for queue/cache coordination.
+- **Context:** Queue data can expire or be redelivered and must not be the only record of a financial operation.
+- **Consequences:** Use durable operation records, unique constraints, and an outbox pattern.
+
+## ADR-007: n8n orchestrates integrations, not domain truth
+
+- **Status:** Accepted
+- **Decision:** Use n8n for Gmail event intake and selected cross-system workflows. Keep domain state transitions and payment logic in the backend.
+- **Context:** This combines visual automation with testable application logic.
+- **Consequences:** Workflow exports are version-controlled. n8n credentials are managed securely and workflows call authenticated backend endpoints.
+
+## ADR-008: AI output is untrusted structured input
+
+- **Status:** Accepted
+- **Decision:** Use schema-constrained AI outputs for classification, extraction, summaries, and drafts. Validate and verify all extracted candidates against trusted records.
+- **Context:** Customer email may be ambiguous or malicious; models can hallucinate.
+- **Consequences:** Manual-review fallback is mandatory. The model has no payment or administrative tools.

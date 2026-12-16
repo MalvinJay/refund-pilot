@@ -1,0 +1,37 @@
+# Paystack refund capability spike
+
+**Status:** Documentation review complete; sandbox execution validation is required before adapter implementation.  
+**Reviewed:** 2026-12-16
+
+## Findings
+
+| Capability | Result | RefundPilot implication |
+|---|---|---|
+| Full refunds | Supported when `amount` is omitted | The provider adapter can represent a full refund without calculating the original total for the request payload. |
+| Partial refunds | Supported using an integer `amount` in the currency subunit, bounded by the original transaction amount | Enforce the remaining refundable balance locally; the documented limit is against the original amount. |
+| Transaction reference | Create Refund accepts a completed transaction ID or reference | Persist a verified provider transaction reference; never use an email-supplied value. |
+| Duplicate prevention | A caller-supplied unique refund `reference` is accepted once | Map the durable local idempotency key to a Paystack-compliant reference (8–64 alphanumeric, `_`, or `-`). Reconcile by reference after an ambiguous result; do not blindly retry. |
+| Refund lookup | List Refunds filters by reference; Fetch Refund retrieves by ID | Persist both the local reference and provider refund ID for reconciliation. |
+| Lifecycle | `pending`, `processing`, `needs-attention`, `failed`, and `processed` are documented | API acceptance is not customer completion. `needs-attention` requires a controlled human/data-collection flow. |
+| Webhooks | Refund lifecycle events are available | Implement verified, replay-safe raw-body webhook handling before enabling an adapter. |
+| Currency | Current v2 API documents GHS, KES, NGN, USD, and ZAR | Test eligibility for the intended merchant account, market, and payment channel. |
+
+## Required sandbox validation gate
+
+Before creating the adapter, use Paystack test credentials to verify:
+
+1. Successful full and partial refund lifecycles.
+2. Duplicate-reference behavior after a simulated client timeout.
+3. The current webhook signature verification flow using raw request bytes.
+4. Representation of all refund statuses, including `needs-attention`.
+5. Lookup by saved reference and ID after a worker restart.
+6. Target merchant support for currencies, payment channels, and settlement behavior.
+
+No Paystack secret, payment call, or webhook endpoint has been configured by this milestone.
+
+## Sources
+
+- [Paystack refund guide](https://paystack.com/docs/payments/refunds/)
+- [Paystack Refund API](https://paystack.com/docs/api/refund/)
+- [Paystack webhooks guide](https://paystack.com/docs/payments/webhooks/)
+- [Paystack webhook endpoint events](https://paystack.com/docs/api/webhook-endpoints/)

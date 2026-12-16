@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPPORT_AGENT
+  REFUND_APPROVER
+  ADMINISTRATOR
+  SYSTEM_OPERATOR
+}
+
+enum CaseStatus {
+  RECEIVED
+  ANALYZING
+  NEEDS_INFORMATION
+  INELIGIBLE
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+  PENDING_RECONCILIATION
+}
+
+enum TransactionStatus {
+  SUCCEEDED
+  FAILED
+  PENDING
+}
+
+enum PolicyOutcome {
+  ELIGIBLE
+  INELIGIBLE
+  NEEDS_REVIEW
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  REQUESTED_INFORMATION
+}
+
+enum RefundOperationStatus {
+  CREATED
+  PROCESSING
+  COMPLETED
+  FAILED
+  PENDING_RECONCILIATION
+}
+
+enum OutboxStatus {
+  PENDING
+  DELIVERED
+}
+
+model User {
+  id          String     @id @default(cuid())
+  email       String     @unique
+  displayName String
+  roles       UserRole[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  approvals   Approval[]
+}
+
+model Customer {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  displayName  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+  supportCases SupportCase[]
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  customerId        String
+  provider          String
+  providerReference String
+  status            TransactionStatus
+  amountMinor       Int
+  currency          String            @db.Char(3)
+  purchasedAt       DateTime
+  createdAt         DateTime          @default(now())
+  customer          Customer          @relation(fields: [customerId], references: [id])
+  refundOperations  RefundOperation[]
+  approvals         Approval[]
+
+  @@unique([provider, providerReference])
+  @@index([customerId, purchasedAt])
+}
+
+model SupportCase {
+  id            String             @id @default(cuid())
+  status        CaseStatus         @default(RECEIVED)
+  subject       String
+  correlationId String             @unique
+  version       Int                @default(1)
+  customerId    String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  customer      Customer?          @relation(fields: [customerId], references: [id])
+  emailMessages EmailMessage[]
+  evaluations   PolicyEvaluation[]
+  approvals     Approval[]
+  audits        AuditEvent[]
+}
+
+model EmailMessage {
+  id             String      @id @default(cuid())
+  supportCaseId  String
+  gmailMessageId String      @unique
+  gmailThreadId  String
+  sender         String
+  recipients     String[]
+  subject        String
+  bodyText       String
+  receivedAt     DateTime
+  attachments    Json
+  createdAt      DateTime    @default(now())
+  supportCase    SupportCase @relation(fields: [supportCaseId], references: [id])
+
+  @@index([gmailThreadId, receivedAt])
+  @@index([supportCaseId])
+}
+
+model RefundPolicy {
+  id        String                @id @default(cuid())
+  name      String                @unique
+  createdAt DateTime              @default(now())
+  versions  RefundPolicyVersion[]
+}
+
+model RefundPolicyVersion {
+  id            String             @id @default(cuid())
+  policyId      String
+  version       Int
+  effectiveFrom DateTime
+  rules         Json
+  createdAt     DateTime           @default(now())
+  policy        RefundPolicy       @relation(fields: [policyId], references: [id])
+  evaluations   PolicyEvaluation[]
+
+  @@unique([policyId, version])
+}
+
+model PolicyEvaluation {
+  id                   String              @id @default(cuid())
+  supportCaseId        String
+  policyVersionId      String
+  outcome              PolicyOutcome
+  reasonCodes          String[]
+  evaluatedAmountMinor Int?
+  currency             String?             @db.Char(3)
+  evidence             Json
+  createdAt            DateTime            @default(now())
+  supportCase          SupportCase         @relation(fields: [supportCaseId], references: [id])
+  policyVersion        RefundPolicyVersion @relation(fields: [policyVersionId], references: [id])
+  approvals            Approval[]
+}
+
+model Approval {
+  id                 String           @id @default(cuid())
+  supportCaseId      String
+  policyEvaluationId String
+  transactionId      String
+  approverId         String
+  decision           ApprovalDecision
+  amountMinor        Int
+  currency           String           @db.Char(3)
+  reason             String?
+  expiresAt          DateTime
+  invalidatedAt      DateTime?
+  createdAt          DateTime         @default(now())
+  supportCase        SupportCase      @relation(fields: [supportCaseId], references: [id])
+  policyEvaluation   PolicyEvaluation @relation(fields: [policyEvaluationId], references: [id])
+  transaction        Transaction      @relation(fields: [transactionId], references: [id])
+  approver           User             @relation(fields: [approverId], references: [id])
+
+  @@index([supportCaseId, decision, expiresAt])
+}
+
+model RefundOperation {
+  id                String                @id @default(cuid())
+  transactionId     String
+  idempotencyKey    String                @unique
+  amountMinor       Int
+  currency          String                @db.Char(3)
+  status            RefundOperationStatus @default(CREATED)
+  providerReference String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  transaction       Transaction           @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId, status])
+}
+
+model AuditEvent {
+  id            String       @id @default(cuid())
+  supportCaseId String?
+  actorId       String?
+  action        String
+  targetType    String
+  targetId      String
+  correlationId String
+  metadata      Json
+  createdAt     DateTime     @default(now())
+  supportCase   SupportCase? @relation(fields: [supportCaseId], references: [id])
+
+  @@index([correlationId, createdAt])
+}
+
+model OutboxEvent {
+  id            String       @id @default(cuid())
+  topic         String
+  aggregateType String
+  aggregateId   String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  createdAt     DateTime     @default(now())
+  deliveredAt   DateTime?
+
+  @@index([status, createdAt])
+}
