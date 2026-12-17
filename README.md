@@ -30,14 +30,15 @@ RefundPilot receives customer refund requests, extracts intent, retrieves verifi
 
 ## Getting started
 
-The platform and refund-domain foundations are implemented. Phase 2 email intake has started with a service-authenticated, normalized Gmail-event endpoint. Payment execution remains intentionally disabled until the provider capability spike and sandbox validation are complete.
+The platform and refund-domain foundations are implemented. Email intake is direct Gmail API + Google Cloud Pub/Sub; n8n is not part of the runtime path. Payment execution remains intentionally disabled until the provider capability spike and sandbox validation are complete.
 
 Next implementation milestone:
 
-1. Connect a dedicated Gmail test mailbox or n8n workflow to `POST /api/v1/integrations/gmail/events` using `INTEGRATION_API_KEY` (32+ characters; do not commit it).
-2. Dispatch the durable `email.analysis.requested` outbox event to the analysis worker.
-3. Add schema-validated AI extraction with a manual-review fallback.
-4. Keep all payment execution disabled pending Paystack sandbox validation.
+1. Configure the dedicated Gmail test mailbox, Google OAuth refresh token, and Google Cloud Pub/Sub values listed in `.env.example`.
+2. Create the `refundpilot-gmail` Pub/Sub topic and push subscription to `POST /api/v1/integrations/gmail/push`; configure an OIDC service account identity for the subscription.
+3. Grant `gmail-api-push@system.gserviceaccount.com` publisher permission on that topic, then start the API to create and renew the Gmail watch.
+4. Configure `OPENAI_API_KEY` to enable schema-constrained extraction. Missing, invalid, ambiguous, or low-confidence analysis is routed to manual review.
+5. Keep all payment execution disabled pending Paystack sandbox validation.
 
 ## Status
 

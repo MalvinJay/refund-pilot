@@ -40,3 +40,34 @@ export const emailAnalysisRequestedSchema = z
   .strict();
 
 export type EmailAnalysisRequested = z.infer<typeof emailAnalysisRequestedSchema>;
+
+export const emailExtractionSchema = z
+  .object({
+    intent: z.enum([
+      'refund_request',
+      'refund_status_enquiry',
+      'general_support',
+      'complaint',
+      'unknown',
+    ]),
+    customerEmailCandidate: emailAddressSchema.nullable(),
+    transactionReferenceCandidate: z.string().trim().min(1).max(255).nullable(),
+    productCandidate: z.string().trim().min(1).max(500).nullable(),
+    reason: z.string().trim().min(1).max(2_000).nullable(),
+    requestedAmountText: z.string().trim().min(1).max(64).nullable(),
+    currencyCandidate: z.string().trim().length(3).toUpperCase().nullable(),
+    relevantDateText: z.string().trim().min(1).max(100).nullable(),
+    confidence: z.number().min(0).max(1),
+    uncertaintyFlags: z.array(z.string().trim().min(1).max(200)).max(20),
+    evidence: z
+      .array(
+        z.object({
+          field: z.string().trim().min(1).max(100),
+          quote: z.string().trim().min(1).max(500),
+        }),
+      )
+      .max(20),
+  })
+  .strict();
+
+export type EmailExtraction = z.infer<typeof emailExtractionSchema>;

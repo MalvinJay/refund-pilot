@@ -30,6 +30,6 @@ The `20261216184322_milestone_2_domain_foundation` migration has been applied to
 
 **Status:** In progress (2026-12-16)
 
-Implemented the intake boundary for a dedicated Gmail test mailbox or n8n workflow: a service-authenticated normalized-event endpoint, strict input contract, database-level Gmail message-ID deduplication, and transactional creation of the support case, message, audit event, and durable `email.analysis.requested` outbox event.
+Implemented direct Gmail intake with Google OAuth refresh credentials, Gmail watch/push notifications through Google Cloud Pub/Sub, verified Pub/Sub OIDC identity, history-based message synchronization, database-level Gmail message-ID deduplication, and transactional case/message/audit/outbox creation. n8n is not used.
 
-The remaining work is outbox dispatch/analysis-worker processing, schema-validated AI extraction, and manual-review routing. No Gmail OAuth credential has been configured, no LLM is invoked, and payment execution remains disabled.
+Implemented outbox dispatch and an idempotent analysis worker, OpenAI structured extraction, and safe manual-review routing. The final environment step is to configure the dedicated test mailbox credentials, Pub/Sub topic/subscription, and OpenAI API key. Payment execution remains disabled.

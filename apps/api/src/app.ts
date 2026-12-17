@@ -5,11 +5,19 @@ import pinoHttpModule from 'pino-http';
 import { checkReadiness, type ReadinessDependencies } from './health.js';
 import { createGmailIntakeRouter } from './modules/email-intake/router.js';
 import { EmailIntakeService } from './modules/email-intake/service.js';
+import { createDirectGmailRouter } from './modules/gmail/router.js';
+import { DirectGmailService } from './modules/gmail/service.js';
 
 const pinoHttp = pinoHttpModule as unknown as (options: { redact: string[] }) => RequestHandler;
 
 type AppDependencies = ReadinessDependencies & {
   gmailIntake?: { serviceKey: string; service: EmailIntakeService };
+  directGmail?: {
+    service: DirectGmailService;
+    audience: string;
+    serviceAccountEmail: string;
+    mailboxAddress: string;
+  };
 };
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -23,6 +31,7 @@ export function createApp(dependencies: AppDependencies): Express {
   if (dependencies.gmailIntake) {
     app.use(createGmailIntakeRouter(dependencies.gmailIntake));
   }
+  if (dependencies.directGmail) app.use(createDirectGmailRouter(dependencies.directGmail));
 
   app.get('/api/v1/health/live', (_request, response) => {
     response.status(200).json({ status: 'ok' });

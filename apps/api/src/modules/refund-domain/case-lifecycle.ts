@@ -19,6 +19,7 @@ const databaseStatus: Record<DomainCaseStatus, CaseStatus> = {
 const domainStatus: Record<CaseStatus, DomainCaseStatus> = {
   RECEIVED: 'received',
   ANALYZING: 'analyzing',
+  MANUAL_REVIEW: 'needs_information',
   NEEDS_INFORMATION: 'needs_information',
   INELIGIBLE: 'ineligible',
   PENDING_APPROVAL: 'pending_approval',

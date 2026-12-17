@@ -17,6 +17,7 @@ enum UserRole {
 enum CaseStatus {
   RECEIVED
   ANALYZING
+  MANUAL_REVIEW
   NEEDS_INFORMATION
   INELIGIBLE
   PENDING_APPROVAL
@@ -108,6 +109,7 @@ model SupportCase {
   updatedAt     DateTime           @updatedAt
   customer      Customer?          @relation(fields: [customerId], references: [id])
   emailMessages EmailMessage[]
+  emailAnalyses EmailAnalysis[]
   evaluations   PolicyEvaluation[]
   approvals     Approval[]
   audits        AuditEvent[]
@@ -126,9 +128,34 @@ model EmailMessage {
   attachments    Json
   createdAt      DateTime    @default(now())
   supportCase    SupportCase @relation(fields: [supportCaseId], references: [id])
+  analyses       EmailAnalysis[]
 
   @@index([gmailThreadId, receivedAt])
   @@index([supportCaseId])
+}
+
+model EmailAnalysis {
+  id             String       @id @default(cuid())
+  supportCaseId  String
+  emailMessageId String
+  extraction     Json
+  model          String?
+  status         String
+  createdAt      DateTime     @default(now())
+  supportCase    SupportCase  @relation(fields: [supportCaseId], references: [id])
+  emailMessage   EmailMessage @relation(fields: [emailMessageId], references: [id])
+
+  @@unique([emailMessageId])
+  @@index([supportCaseId, createdAt])
+}
+
+model GmailMailbox {
+  id              String   @id @default(cuid())
+  emailAddress    String   @unique
+  lastHistoryId   String?
+  watchExpiresAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model RefundPolicy {
