@@ -19,13 +19,15 @@ export function createDirectGmailRouter(options: {
       if (typeof data !== 'string') throw new Error('Missing Pub/Sub notification data');
       const notification = JSON.parse(
         Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'),
-      ) as { emailAddress?: string; historyId?: string };
+      ) as { emailAddress?: string; historyId?: string | number };
       if (
         notification.emailAddress?.toLowerCase() !== options.mailboxAddress.toLowerCase() ||
-        !notification.historyId
+        notification.historyId === undefined ||
+        notification.historyId === null ||
+        String(notification.historyId).length === 0
       )
         throw new Error('Unexpected Gmail mailbox notification');
-      await options.service.synchronize(notification.historyId);
+      await options.service.synchronize(String(notification.historyId));
       response.status(204).end();
     } catch (error) {
       next(error);
