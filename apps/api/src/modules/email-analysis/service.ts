@@ -171,11 +171,21 @@ export function fallbackExtraction(message: Message): EmailExtraction {
       ? 'refund_request'
       : 'unknown';
   const reference = /\bT\d{15}\b/.exec(searchable)?.[0] ?? null;
-  const amountMatch =
-    /(?:refund\s+)?amount\s*(?:is|of|:)?\s*(?:GHS|GH₵)\s*([0-9][\d,]*(?:\.\d{1,2})?)/i.exec(
-      searchable,
-    );
-  const requestedAmountText = amountMatch?.[1]?.replaceAll(',', '') ?? null;
+  // Prefer an amount explicitly connected to a refund. Many valid emails say
+  // "refund of GHS 20" or "GHS 20 refund" without a literal "amount" label.
+  const amountPattern = '([0-9][\\d,]*(?:\\.\\d{1,2})?)';
+  const currencyPattern = '(?:GHS|GH₵)\\s*';
+  const refundAmountMatch = new RegExp(
+    `(?:\\brefund\\b[^\\r\\n]{0,80}?${currencyPattern}${amountPattern}|${currencyPattern}${amountPattern}[^\\r\\n]{0,40}?\\brefund\\b)`,
+    'i',
+  ).exec(searchable);
+  const labeledAmountMatch = new RegExp(
+    `\\bamount\\s*(?:is|of|:)?\\s*${currencyPattern}${amountPattern}`,
+    'i',
+  ).exec(searchable);
+  const amountMatch = refundAmountMatch ?? labeledAmountMatch;
+  const requestedAmountCapture = amountMatch?.[1] ?? amountMatch?.[2];
+  const requestedAmountText = requestedAmountCapture?.replaceAll(',', '') ?? null;
   const completeDeterministicRequest =
     intent === 'refund_request' && Boolean(reference && requestedAmountText);
   const evidence: EmailExtraction['evidence'] = [];

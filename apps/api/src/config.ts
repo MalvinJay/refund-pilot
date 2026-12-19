@@ -11,6 +11,9 @@ const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
+  PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
+  ALLOW_PAYSTACK_SANDBOX_REFUND: z.enum(['true', 'false']).default('false'),
+  PAYSTACK_REFUND_EXECUTION_ENABLED: z.enum(['true', 'false']).default('false'),
   INTEGRATION_API_KEY: z.string().min(32).optional(),
   STAFF_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   OPENAI_API_KEY: z.string().min(20).optional(),
@@ -25,3 +28,20 @@ const environmentSchema = z.object({
 });
 
 export const env = environmentSchema.parse(process.env);
+
+if (env.PAYSTACK_REFUND_EXECUTION_ENABLED === 'true') {
+  if (!env.PAYSTACK_SECRET_KEY) throw new Error('Refund execution requires PAYSTACK_SECRET_KEY.');
+  if (env.NODE_ENV === 'development') {
+    const target = new URL(env.DATABASE_URL);
+    if (
+      !env.PAYSTACK_SECRET_KEY.startsWith('sk_test_') ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) ||
+      target.pathname !== '/refundpilot'
+    )
+      throw new Error(
+        'Development refund execution requires a test key and local refundpilot database.',
+      );
+  } else if (env.NODE_ENV === 'production' && !env.PAYSTACK_SECRET_KEY.startsWith('sk_live_')) {
+    throw new Error('Production refund execution requires a live Paystack key.');
+  }
+}

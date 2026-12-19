@@ -50,9 +50,16 @@ enum ApprovalDecision {
 enum RefundOperationStatus {
   CREATED
   PROCESSING
+  NEEDS_ATTENTION
   COMPLETED
   FAILED
   PENDING_RECONCILIATION
+}
+
+enum ProviderEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
 }
 
 enum OutboxStatus {
@@ -213,23 +220,50 @@ model Approval {
   policyEvaluation         PolicyEvaluation @relation(fields: [policyEvaluationId], references: [id])
   transaction              Transaction      @relation(fields: [transactionId], references: [id])
   approver                 User             @relation(fields: [approverId], references: [id])
+  refundOperation          RefundOperation?
 
   @@index([supportCaseId, decision, expiresAt])
 }
 
 model RefundOperation {
-  id                String                @id @default(cuid())
-  transactionId     String
-  idempotencyKey    String                @unique
-  amountMinor       Int
-  currency          String                @db.Char(3)
-  status            RefundOperationStatus @default(CREATED)
-  providerReference String?
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
-  transaction       Transaction           @relation(fields: [transactionId], references: [id])
+  id                      String                @id @default(cuid())
+  transactionId           String
+  approvalId              String?               @unique
+  idempotencyKey          String                @unique
+  amountMinor             Int
+  currency                String                @db.Char(3)
+  status                  RefundOperationStatus @default(CREATED)
+  providerReference       String?
+  providerRefundId        String?
+  providerRefundReference String?               @unique
+  lastProviderStatus      String?
+  attemptCount            Int                   @default(0)
+  nextAttemptAt           DateTime              @default(now())
+  leaseExpiresAt          DateTime?
+  lastErrorCode           String?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  transaction             Transaction           @relation(fields: [transactionId], references: [id])
+  approval                Approval?             @relation(fields: [approvalId], references: [id])
 
   @@index([transactionId, status])
+  @@index([status, nextAttemptAt, leaseExpiresAt])
+}
+
+model ProviderEvent {
+  id                      String              @id @default(cuid())
+  provider                String
+  eventKey                String
+  eventType               String
+  providerRefundId        String?
+  providerRefundReference String?
+  payload                 Json
+  status                  ProviderEventStatus @default(RECEIVED)
+  receivedAt              DateTime            @default(now())
+  processedAt             DateTime?
+
+  @@unique([provider, eventKey])
+  @@index([provider, providerRefundReference])
 }
 
 model AuditEvent {

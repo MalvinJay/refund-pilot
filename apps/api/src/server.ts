@@ -8,6 +8,7 @@ import { OpenAiEmailAnalyzer } from './modules/email-analysis/analyzer.js';
 import { createEmailAnalysisQueue, createEmailAnalysisWorker, OutboxDispatcher } from './queue.js';
 import { DirectGmailService } from './modules/gmail/service.js';
 import { CaseInvestigationService } from './modules/refund-domain/investigation.js';
+import { RefundOperationWorker } from './modules/payments/refund-operation-worker.js';
 
 const database = new PrismaClient();
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
@@ -21,6 +22,13 @@ const emailAnalysisWorker = createEmailAnalysisWorker(
   new EmailAnalysisService(database, analyzer, new CaseInvestigationService(database as never)),
 );
 const outboxDispatcher = new OutboxDispatcher(database, emailAnalysisQueue);
+const refundOperationWorker =
+  env.PAYSTACK_REFUND_EXECUTION_ENABLED === 'true' && env.PAYSTACK_SECRET_KEY
+    ? new RefundOperationWorker(database, env.PAYSTACK_SECRET_KEY)
+    : undefined;
+refundOperationWorker?.start();
+if (!refundOperationWorker)
+  console.error('Paystack refund execution is disabled; approval decisions are blocked.');
 const outboxTimer = setInterval(
   () =>
     void outboxDispatcher
@@ -50,7 +58,14 @@ const directGmail = gmailConfigured
 const app = createApp({
   database,
   redis,
+  refundExecutionEnabled: env.PAYSTACK_REFUND_EXECUTION_ENABLED === 'true',
+  refundQueueHasWork: async () =>
+    (await database.refundOperation.count({
+      where: { status: { in: ['CREATED', 'PROCESSING', 'PENDING_RECONCILIATION'] } },
+    })) > 0,
+  refundWorkerHealthy: () => refundOperationWorker?.isHealthy() ?? false,
   staffGoogleClientId: env.STAFF_GOOGLE_CLIENT_ID,
+  paystackSecretKey: env.PAYSTACK_SECRET_KEY,
   ...(env.INTEGRATION_API_KEY
     ? {
         gmailIntake: {
@@ -89,6 +104,7 @@ async function close(): Promise<void> {
   server.close();
   clearInterval(outboxTimer);
   if (gmailWatchTimer) clearInterval(gmailWatchTimer);
+  await refundOperationWorker?.stop();
   await Promise.all([
     emailAnalysisWorker.close(),
     emailAnalysisQueue.close(),

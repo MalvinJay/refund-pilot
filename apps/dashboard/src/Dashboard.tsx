@@ -123,6 +123,18 @@ type CaseDetail = Omit<CaseRow, 'emailMessages' | 'evaluations'> & {
     createdAt: string;
     expiresAt: string;
     approver: { email: string; displayName: string };
+    refundOperation: {
+      id: string;
+      amountMinor: number;
+      currency: string;
+      status: string;
+      lastProviderStatus: string | null;
+      attemptCount: number;
+      nextAttemptAt: string;
+      lastErrorCode: string | null;
+      createdAt: string;
+      updatedAt: string;
+    } | null;
   }[];
   audits: {
     id: string;
@@ -142,7 +154,13 @@ function statusColor(
   if (['APPROVED', 'COMPLETED', 'ELIGIBLE'].includes(normalized)) return 'success';
   if (['INELIGIBLE', 'REJECTED', 'FAILED'].includes(normalized)) return 'error';
   if (
-    ['PENDING_APPROVAL', 'MANUAL_REVIEW', 'NEEDS_INFORMATION', 'NEEDS_REVIEW'].includes(normalized)
+    [
+      'PENDING_APPROVAL',
+      'MANUAL_REVIEW',
+      'NEEDS_INFORMATION',
+      'NEEDS_REVIEW',
+      'NEEDS_ATTENTION',
+    ].includes(normalized)
   )
     return 'warning';
   if (['ANALYZING', 'PROCESSING', 'PENDING_RECONCILIATION'].includes(normalized)) return 'info';
@@ -155,6 +173,49 @@ function prettyLabel(value?: string | null): string {
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^\w/, (char) => char.toUpperCase());
+}
+
+function decisionErrorMessage(code: string | undefined, status: number): string {
+  if (code === 'refund_execution_not_ready')
+    return 'Refund processing is temporarily unavailable. No approval was recorded. Please retry once the payment service is ready.';
+  if (code === 'decision_reason_required')
+    return 'Please enter a reason before rejecting this refund request.';
+  if (code === 'explicit_confirmation_required')
+    return 'Confirm the decision when prompted, then try again.';
+  if (code === 'transaction_not_owned_by_case_customer')
+    return 'The transaction could not be verified as belonging to this requester. Refresh the case and review the evidence.';
+  if (code === 'transaction_has_active_approval')
+    return 'This transaction already has a refund approved or in progress from another case. No second approval was recorded. Refresh the cases and check the existing refund status before taking further action.';
+  if (code === 'refundable_balance_changed')
+    return 'The refundable balance changed while you were reviewing this case. Refresh it to see the latest balance before deciding.';
+  if (code === 'stale_case_version' || code === 'concurrent_case_update')
+    return 'This case changed while you were reviewing it. Refresh the case and review the latest details before deciding.';
+  if (code === 'case_not_pending_approval' || code === 'case_not_requestable')
+    return 'This case is no longer awaiting your decision. Refresh it to see its current status.';
+  if (code === 'policy_evaluation_is_stale' || code === 'policy_evaluation_not_eligible')
+    return 'The policy result changed or is no longer eligible. Refresh the case and review the latest evaluation.';
+  if (code === 'customer_identity_attestation_required')
+    return 'Confirm that the requester’s identity was independently verified before approving this refund.';
+  if (code === 'decision_amount_mismatch' || code === 'decision_currency_mismatch')
+    return 'The approval details no longer match the case evaluation. Refresh the case and review the latest amount and currency.';
+  return `Could not record the decision (${status}). Refresh the case and review its current evidence.`;
+}
+
+function refundOperationMessage(
+  operation: CaseDetail['approvals'][number]['refundOperation'],
+): string {
+  if (!operation) return '';
+  if (operation.status === 'CREATED') return 'Queued for automatic submission.';
+  if (operation.status === 'PROCESSING')
+    return `Paystack is processing it. Next automatic status check: ${new Date(operation.nextAttemptAt).toLocaleString()}.`;
+  if (operation.status === 'PENDING_RECONCILIATION')
+    return `Automatic reconciliation is scheduled for ${new Date(operation.nextAttemptAt).toLocaleString()} (attempt ${operation.attemptCount}).`;
+  if (operation.status === 'NEEDS_ATTENTION')
+    return 'Paystack needs additional information. This refund is saved for staff follow-up.';
+  if (operation.status === 'FAILED')
+    return 'Paystack rejected the refund. It will not be resubmitted automatically.';
+  if (operation.status === 'COMPLETED') return 'Paystack confirms the refund was processed.';
+  return '';
 }
 
 function formatMoney(minor: number | null | undefined, currency?: string | null): string {
@@ -432,9 +493,7 @@ export function Dashboard() {
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { code?: string };
-      setDetailError(
-        `Could not record decision: ${body.code ?? response.status}. Refresh the case and review its current evidence.`,
-      );
+      setDetailError(decisionErrorMessage(body.code, response.status));
       return;
     }
     await loadCases();
@@ -496,6 +555,8 @@ export function Dashboard() {
   }
 
   const latestEvaluation = detail?.evaluations[0];
+  const latestMessage = detail?.emailMessages.at(-1);
+  const latestAnalysis = latestMessage?.analyses[0];
   const hasApproverRole = staffRoles.includes('refund_approver');
   const canRequestInformation = staffRoles.includes('support_agent') || hasApproverRole;
 
@@ -616,21 +677,6 @@ export function Dashboard() {
             <ListItemText primary="Settings" primaryTypographyProps={{ variant: 'body2' }} />
           </ListItemButton>
         </List>
-        <Box sx={{ flexGrow: 1 }} />
-        <Paper
-          variant="outlined"
-          sx={{ p: 1.75, borderRadius: 2.5, mb: 2, bgcolor: 'background.paper' }}
-        >
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-            <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'success.main' }} />
-            <Typography variant="caption" fontWeight={700}>
-              HUMAN REVIEW GATE
-            </Typography>
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            Payment execution disabled
-          </Typography>
-        </Paper>
       </Drawer>
 
       <Box
@@ -1157,16 +1203,14 @@ export function Dashboard() {
                   <Chip
                     size="small"
                     variant="outlined"
-                    label={prettyLabel(detail.emailMessages[0]?.analyses[0]?.status)}
+                    label={`Latest email: ${prettyLabel(latestAnalysis?.status)}`}
                   />
-                  {typeof detail.emailMessages[0]?.analyses[0]?.extraction?.intent === 'string' && (
+                  {typeof latestAnalysis?.extraction?.intent === 'string' && (
                     <Chip
                       size="small"
                       color="primary"
                       variant="outlined"
-                      label={prettyLabel(
-                        String(detail.emailMessages[0].analyses[0].extraction.intent),
-                      )}
+                      label={prettyLabel(String(latestAnalysis.extraction.intent))}
                     />
                   )}
                 </Stack>
@@ -1222,32 +1266,24 @@ export function Dashboard() {
                     >
                       <Fact
                         label="Intent"
-                        value={prettyLabel(
-                          String(
-                            detail.emailMessages[0]?.analyses[0]?.extraction?.intent ?? 'Unknown',
-                          ),
-                        )}
+                        value={prettyLabel(String(latestAnalysis?.extraction?.intent ?? 'Unknown'))}
                       />
                       <Fact
                         label="Requested amount"
                         value={String(
-                          detail.emailMessages[0]?.analyses[0]?.extraction?.requestedAmountText ??
-                            'Not provided',
+                          latestAnalysis?.extraction?.requestedAmountText ?? 'Not provided',
                         )}
                       />
                       <Fact
                         label="Transaction reference"
                         value={String(
-                          detail.emailMessages[0]?.analyses[0]?.extraction
-                            ?.transactionReferenceCandidate ?? 'Not provided',
+                          latestAnalysis?.extraction?.transactionReferenceCandidate ??
+                            'Not provided',
                         )}
                       />
                       <Fact
                         label="Reason"
-                        value={String(
-                          detail.emailMessages[0]?.analyses[0]?.extraction?.reason ??
-                            'Not provided',
-                        )}
+                        value={String(latestAnalysis?.extraction?.reason ?? 'Not provided')}
                       />
                     </Box>
                     <Stack spacing={2.25}>
@@ -1357,7 +1393,7 @@ export function Dashboard() {
                           <Box
                             sx={{
                               display: 'grid',
-                              gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' },
+                              gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' },
                               gap: 1,
                               mt: 1,
                             }}
@@ -1381,28 +1417,36 @@ export function Dashboard() {
                                 evaluation.currency,
                               )}
                             />
+                            <Fact
+                              label="Refund reserved"
+                              value={formatMoney(
+                                Number(evaluation.evidence.reservedRefundMinor ?? 0),
+                                evaluation.currency,
+                              )}
+                            />
                           </Box>
                           {detail.status === 'PENDING_APPROVAL' && index === 0 && (
                             <>
-                              {hasApproverRole && evaluation.outcome === 'eligible' && (
-                                <FormControlLabel
-                                  sx={{ mt: 1.25, alignItems: 'flex-start' }}
-                                  control={
-                                    <Checkbox
-                                      checked={identityVerified}
-                                      onChange={(event) =>
-                                        setIdentityVerified(event.target.checked)
-                                      }
-                                      size="small"
-                                    />
-                                  }
-                                  label={
-                                    <Typography variant="body2" sx={{ pt: 0.45 }}>
-                                      I independently verified the requester’s identity
-                                    </Typography>
-                                  }
-                                />
-                              )}
+                              {hasApproverRole &&
+                                evaluation.outcome.toUpperCase() === 'ELIGIBLE' && (
+                                  <FormControlLabel
+                                    sx={{ mt: 1.25, alignItems: 'flex-start' }}
+                                    control={
+                                      <Checkbox
+                                        checked={identityVerified}
+                                        onChange={(event) =>
+                                          setIdentityVerified(event.target.checked)
+                                        }
+                                        size="small"
+                                      />
+                                    }
+                                    label={
+                                      <Typography variant="body2" sx={{ pt: 0.45 }}>
+                                        I independently verified the requester’s identity
+                                      </Typography>
+                                    }
+                                  />
+                                )}
                               <Stack
                                 direction={{ xs: 'column', sm: 'row' }}
                                 spacing={1}
@@ -1414,7 +1458,8 @@ export function Dashboard() {
                                       variant="contained"
                                       disableElevation
                                       disabled={
-                                        evaluation.outcome !== 'eligible' || !identityVerified
+                                        evaluation.outcome.toUpperCase() !== 'ELIGIBLE' ||
+                                        !identityVerified
                                       }
                                       onClick={() => void submitDecision('APPROVED')}
                                       endIcon={<ArrowForwardRoundedIcon />}
@@ -1567,6 +1612,38 @@ export function Dashboard() {
                                 label="Identity attested"
                                 sx={{ mt: 0.5, height: 22 }}
                               />
+                            )}
+                            {approval.refundOperation && (
+                              <>
+                                <Stack
+                                  direction="row"
+                                  spacing={1}
+                                  alignItems="center"
+                                  sx={{ mt: 0.75 }}
+                                >
+                                  <Chip
+                                    size="small"
+                                    color={statusColor(approval.refundOperation.status)}
+                                    label={`Refund ${prettyLabel(approval.refundOperation.status)}`}
+                                  />
+                                  <Typography variant="caption" color="text.secondary">
+                                    {formatMoney(
+                                      approval.refundOperation.amountMinor,
+                                      approval.refundOperation.currency,
+                                    )}
+                                    {approval.refundOperation.lastProviderStatus
+                                      ? ` · Paystack ${prettyLabel(approval.refundOperation.lastProviderStatus)}`
+                                      : ''}
+                                  </Typography>
+                                </Stack>
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                  display="block"
+                                >
+                                  {refundOperationMessage(approval.refundOperation)}
+                                </Typography>
+                              </>
                             )}
                             {approval.reason && (
                               <Typography variant="body2" sx={{ mt: 0.5 }}>

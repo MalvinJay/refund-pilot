@@ -146,21 +146,29 @@ export async function decideOnRefund(
           0,
         );
         if (
-          !Number.isSafeInteger(input.amountMinor) ||
-          input.amountMinor <= 0 ||
-          input.amountMinor > transaction.amountMinor - reservedMinor
+          input.decision === 'APPROVED' &&
+          (!Number.isSafeInteger(input.amountMinor) ||
+            input.amountMinor <= 0 ||
+            input.amountMinor > transaction.amountMinor - reservedMinor)
         )
           throw new ApprovalConflictError('refundable_balance_changed');
 
-        const activeApprovals = await tx.approval.count({
-          where: {
-            transactionId: transaction.id,
-            decision: ApprovalDecision.APPROVED,
-            invalidatedAt: null,
-            expiresAt: { gt: now },
-          },
-        });
-        if (activeApprovals > 0) throw new ApprovalConflictError('transaction_has_active_approval');
+        if (input.decision === 'APPROVED') {
+          const activeApprovals = await tx.approval.findMany({
+            where: {
+              transactionId: transaction.id,
+              decision: ApprovalDecision.APPROVED,
+              invalidatedAt: null,
+              expiresAt: { gt: now },
+            },
+            select: { refundOperation: { select: { status: true } } },
+          });
+          const blocksNewRefund = activeApprovals.some(
+            ({ refundOperation }) =>
+              !refundOperation || !['COMPLETED', 'FAILED'].includes(refundOperation.status),
+          );
+          if (blocksNewRefund) throw new ApprovalConflictError('transaction_has_active_approval');
+        }
 
         const toStatus =
           input.decision === 'APPROVED'
@@ -194,6 +202,39 @@ export async function decideOnRefund(
           },
           select: { id: true },
         });
+        if (input.decision === 'APPROVED' && transaction.provider?.toLowerCase() === 'paystack') {
+          const providerReference = `refundpilot_${approval.id}`;
+          const operation = await tx.refundOperation.create({
+            data: {
+              transactionId: transaction.id,
+              approvalId: approval.id,
+              idempotencyKey: providerReference,
+              providerRefundReference: providerReference,
+              amountMinor: input.amountMinor,
+              currency: input.currency,
+              status: 'CREATED',
+              nextAttemptAt: now,
+            },
+            select: { id: true },
+          });
+          await tx.auditEvent.create({
+            data: {
+              supportCaseId: input.caseId,
+              actorId: actor.id,
+              action: 'refund.operation_created',
+              targetType: 'refund_operation',
+              targetId: operation.id,
+              correlationId: `refund:${operation.id}`,
+              metadata: {
+                approvalId: approval.id,
+                transactionId: transaction.id,
+                amountMinor: input.amountMinor,
+                currency: input.currency,
+                providerRefundReference: providerReference,
+              },
+            },
+          });
+        }
         const correlationId = `approval:${input.caseId}:${supportCase.version}`;
         await tx.auditEvent.create({
           data: {

@@ -15,6 +15,7 @@ const reasons = {
   refundWindowExpired: 'refund_window_expired',
   productIneligible: 'product_ineligible',
   noRefundableBalance: 'no_refundable_balance',
+  refundOperationInProgress: 'refund_operation_in_progress',
   requestedAmountExceedsBalance: 'requested_amount_exceeds_balance',
 } as const;
 
@@ -37,6 +38,8 @@ export function evaluateRefundPolicy(
     !transaction.status ||
     transaction.amountMinor === undefined ||
     transaction.refundedMinor === undefined ||
+    !Number.isSafeInteger(transaction.reservedRefundMinor ?? 0) ||
+    (transaction.reservedRefundMinor ?? 0) < 0 ||
     !transaction.currency ||
     !transaction.purchasedAt ||
     !transaction.productCode
@@ -59,10 +62,13 @@ export function evaluateRefundPolicy(
   if (!policy.eligibleProductCodes.includes(transaction.productCode))
     return result('ineligible', policy, [reasons.productIneligible]);
 
-  const remaining = transaction.amountMinor - transaction.refundedMinor;
+  const remaining =
+    transaction.amountMinor - transaction.refundedMinor - (transaction.reservedRefundMinor ?? 0);
   if (remaining <= 0) return result('ineligible', policy, [reasons.noRefundableBalance], 0);
   if (request.requestedAmountMinor > remaining)
     return result('needs_review', policy, [reasons.requestedAmountExceedsBalance], remaining);
+  if (transaction.refundOperationInProgress)
+    return result('needs_review', policy, [reasons.refundOperationInProgress], remaining);
   return result('eligible', policy, [], remaining);
 }
 

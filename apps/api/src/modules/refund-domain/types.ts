@@ -26,6 +26,8 @@ export type TransactionFacts = {
   status?: 'succeeded' | 'failed' | 'pending';
   amountMinor?: number;
   refundedMinor?: number;
+  reservedRefundMinor?: number;
+  refundOperationInProgress?: boolean;
   currency?: string;
   purchasedAt?: Date;
   productCode?: string;

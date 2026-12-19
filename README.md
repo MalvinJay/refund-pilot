@@ -43,6 +43,6 @@ Next setup steps:
 
 ## Status
 
-**Stage:** Phase 3 investigation in progress
+**Stage:** Phase 4 payment and reconciliation in progress
 **Release target:** MVP  
-**Status:** Gmail intake, investigation views, configured local GHS sample fixtures, Google OIDC staff sign-in, and human approval/rejection/request-information decisions are implemented. Production policy values and staff sign-in/roles require operator configuration. Payment execution remains gated on Phase 4 Paystack sandbox validation.
+**Status:** Phase 3 investigation and human approval are implemented. Phase 4 adds durable Paystack refund operations, automatic sandbox dispatch and reconciliation, and verified webhook updates. Local full and sequential partial refund flows have been exercised. Production policy values, staff sign-in/roles, live Paystack credentials, and production webhook monitoring still require operator configuration; live payment execution remains disabled.

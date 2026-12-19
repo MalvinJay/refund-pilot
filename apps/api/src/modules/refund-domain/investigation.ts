@@ -62,13 +62,50 @@ export class CaseInvestigationService {
         const ownedTransaction = await this.db.transaction.findFirst({
           where: { id: transaction.id },
           include: {
-            refundOperations: { where: { status: 'COMPLETED' }, select: { amountMinor: true } },
+            refundOperations: {
+              where: { status: { not: 'FAILED' } },
+              select: { amountMinor: true, status: true },
+            },
+            approvals: {
+              where: {
+                decision: 'APPROVED',
+                invalidatedAt: null,
+                expiresAt: { gt: at },
+              },
+              select: {
+                amountMinor: true,
+                refundOperation: { select: { status: true } },
+              },
+            },
           },
         });
-        const refundedMinor = (ownedTransaction?.refundOperations ?? []).reduce(
-          (sum: number, row: any) => sum + row.amountMinor,
-          0,
+        const totals = (ownedTransaction?.refundOperations ?? []).reduce(
+          (
+            totals: {
+              refundedMinor: number;
+              reservedRefundMinor: number;
+              refundOperationInProgress: boolean;
+            },
+            row: any,
+          ) => {
+            if (row.status === 'COMPLETED') totals.refundedMinor += row.amountMinor;
+            else {
+              totals.reservedRefundMinor += row.amountMinor;
+              totals.refundOperationInProgress = true;
+            }
+            return totals;
+          },
+          { refundedMinor: 0, reservedRefundMinor: 0, refundOperationInProgress: false },
         );
+        for (const approval of ownedTransaction?.approvals ?? []) {
+          if (!approval.refundOperation) {
+            totals.reservedRefundMinor += approval.amountMinor;
+            totals.refundOperationInProgress = true;
+          } else if (!['COMPLETED', 'FAILED'].includes(approval.refundOperation.status)) {
+            totals.refundOperationInProgress = true;
+          }
+        }
+        const { refundedMinor, reservedRefundMinor, refundOperationInProgress } = totals;
         evaluation = evaluateRefundPolicy(
           { version: String(policyVersion.version), ...parsedRules.data },
           {
@@ -76,6 +113,8 @@ export class CaseInvestigationService {
             status: transaction.status.toLowerCase(),
             amountMinor: transaction.amountMinor,
             refundedMinor,
+            reservedRefundMinor,
+            refundOperationInProgress,
             currency: transaction.currency.trim(),
             purchasedAt: transaction.purchasedAt,
             productCode: transaction.productCode ?? undefined,
@@ -90,6 +129,8 @@ export class CaseInvestigationService {
           transactionStatus: transaction.status,
           transactionAmountMinor: transaction.amountMinor,
           refundedMinor,
+          reservedRefundMinor,
+          refundOperationInProgress,
           productCode: transaction.productCode,
           policyVersion: policyVersion.version,
         };

@@ -21,6 +21,7 @@ const decisionSchema = z
 export function createApprovalRouter(
   database: PrismaClient,
   authenticateStaff: RequestHandler,
+  refundExecutionEnabled = false,
 ): Router {
   const router = Router();
   router.post(
@@ -68,6 +69,8 @@ export function createApprovalRouter(
         return response.status(401).json({ code: 'staff_authentication_required' });
       const caseId = request.params.caseId;
       if (typeof caseId !== 'string') return response.status(400).json({ code: 'invalid_case_id' });
+      if (parsed.data.decision === 'APPROVED' && !refundExecutionEnabled)
+        return response.status(503).json({ code: 'refund_execution_not_ready' });
       try {
         const result = await decideOnRefund(
           database,

@@ -8,6 +8,7 @@ import { EmailIntakeService } from './modules/email-intake/service.js';
 import { createDirectGmailRouter } from './modules/gmail/router.js';
 import { DirectGmailService } from './modules/gmail/service.js';
 import { createApprovalRouter } from './modules/approvals/router.js';
+import { createPaystackWebhookRouter } from './modules/payments/paystack-webhook.js';
 import { createStaffAuthentication } from './modules/staff-auth/middleware.js';
 import type { PrismaClient } from '@refund-pilot/database';
 
@@ -22,6 +23,8 @@ type AppDependencies = ReadinessDependencies & {
     mailboxAddress: string;
   };
   staffGoogleClientId?: string;
+  paystackSecretKey?: string;
+  refundExecutionEnabled?: boolean;
 };
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -29,8 +32,14 @@ export function createApp(dependencies: AppDependencies): Express {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
   app.use(pinoHttp({ redact: ['req.headers.authorization', 'req.headers.cookie'] }));
+  app.use(
+    createPaystackWebhookRouter(
+      dependencies.database as PrismaClient,
+      dependencies.paystackSecretKey,
+    ),
+  );
+  app.use(express.json({ limit: '1mb' }));
 
   if (dependencies.gmailIntake) {
     app.use(createGmailIntakeRouter(dependencies.gmailIntake));
@@ -109,7 +118,10 @@ export function createApp(dependencies: AppDependencies): Express {
           },
           approvals: {
             orderBy: { createdAt: 'desc' },
-            include: { approver: { select: { email: true, displayName: true } } },
+            include: {
+              approver: { select: { email: true, displayName: true } },
+              refundOperation: true,
+            },
           },
           audits: {
             orderBy: { createdAt: 'asc' },
@@ -130,7 +142,13 @@ export function createApp(dependencies: AppDependencies): Express {
     }
   });
 
-  app.use(createApprovalRouter(dependencies.database as PrismaClient, staffAuthentication));
+  app.use(
+    createApprovalRouter(
+      dependencies.database as PrismaClient,
+      staffAuthentication,
+      dependencies.refundExecutionEnabled ?? false,
+    ),
+  );
 
   app.get('/api/v1/health/live', (_request, response) => {
     response.status(200).json({ status: 'ok' });
