@@ -2,16 +2,16 @@
 
 ## 1. Document control
 
-| Field | Value |
-|---|---|
-| Product | RefundPilot |
-| Document | Product Requirements Document |
-| Version | 0.1.0 |
-| Status | Initial baseline for review |
-| Product type | AI-powered customer support and refund workflow platform |
-| Initial release | MVP |
-| Primary channel | Gmail |
-| Initial payment adapter candidate | Paystack, pending capability validation |
+| Field                             | Value                                                    |
+| --------------------------------- | -------------------------------------------------------- |
+| Product                           | RefundPilot                                              |
+| Document                          | Product Requirements Document                            |
+| Version                           | 0.1.0                                                    |
+| Status                            | Initial baseline for review                              |
+| Product type                      | AI-powered customer support and refund workflow platform |
+| Initial release                   | MVP                                                      |
+| Primary channel                   | Gmail                                                    |
+| Initial payment adapter candidate | Paystack, pending capability validation                  |
 
 ## 2. Product vision
 
@@ -52,24 +52,28 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 ## 6. Users and roles
 
 ### Support agent
+
 - Reviews incoming support cases.
 - Sees customer, transaction, policy, and AI-extracted information.
 - Requests more information or escalates a case.
 - Cannot execute or approve a refund unless separately granted that permission.
 
 ### Refund approver
+
 - Reviews refund evidence and policy evaluation.
 - Approves or rejects a refund request.
 - Must provide a reason when rejecting or overriding a recommendation.
 - Cannot change the underlying payment result by editing an AI response.
 
 ### Administrator
+
 - Manages staff access and role assignments.
 - Configures approved policy versions and integration settings.
 - Reviews audit history.
 - Cannot bypass the recorded authorization and payment controls.
 
 ### System operator
+
 - Monitors integration health, queues, failed jobs, and reconciliation.
 - Can retry safe operations under defined controls.
 - Cannot silently alter approval records.
@@ -93,15 +97,19 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 ## 8. Functional requirements
 
 ### FR-01: Email ingestion
+
 - Connect to a dedicated Gmail mailbox using least-privilege OAuth scopes where feasible.
 - Receive messages through a supported Gmail watch/push or polling strategy.
 - Normalize sender, recipients, subject, body, received time, message ID, thread ID, and attachments metadata.
 - Store provider identifiers for deduplication.
+- Associate incoming messages with the existing support case by Gmail thread ID, while deduplicating each Gmail message ID independently.
+- Reanalyze customer replies in the context of the earlier messages in that thread.
 - Preserve the original message reference; avoid unnecessary duplication of sensitive content.
 - Reject or quarantine malformed and unsupported messages.
 - Treat email body content as untrusted input, including prompt-injection attempts.
 
 ### FR-02: Request classification and extraction
+
 - Classify at minimum: refund request, refund status enquiry, general support, complaint, and unknown.
 - Extract candidate customer identifiers, order/transaction references, product, reason, requested amount, and relevant dates when present.
 - Return schema-validated structured output with confidence/uncertainty indicators.
@@ -110,6 +118,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Low-confidence or ambiguous cases must enter manual review.
 
 ### FR-03: Customer and transaction lookup
+
 - Resolve a customer using verified sender identity and trusted internal identifiers.
 - Do not assume that a sender email uniquely identifies a payer without checking account and transaction records.
 - Retrieve transaction status, currency, amount, provider reference, purchase date, product/order reference, and prior refund totals.
@@ -117,6 +126,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Never accept the requested refund amount as authoritative; calculate the maximum refundable amount from verified records.
 
 ### FR-04: Refund policy engine
+
 - Evaluate policies deterministically in backend code.
 - Support policy versioning and effective dates.
 - Return `eligible`, `ineligible`, or `needs_review`.
@@ -126,6 +136,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Policy changes must not silently rewrite the policy version used for an existing decision.
 
 ### FR-05: AI recommendation
+
 - Summarize the customer request and verified evidence.
 - Explain the policy engine result in plain language.
 - Suggest a response draft.
@@ -134,6 +145,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Never approve, reject, or execute a payment operation.
 
 ### FR-06: Human approval
+
 - Require authenticated users and role-based authorization.
 - Display request, customer, verified transaction, policy version, evaluation result, recommended amount, prior refund information, and AI summary.
 - Support approve, reject, and request-more-information actions.
@@ -143,6 +155,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Approval must expire or be invalidated according to a documented rule if underlying transaction facts change.
 
 ### FR-07: Refund execution
+
 - Use a provider adapter interface; do not couple domain logic to Paystack-specific payloads.
 - Validate approval and current transaction/refundable balance immediately before execution.
 - Persist a refund operation and idempotency key before making the provider call.
@@ -153,6 +166,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Do not claim a refund is complete until provider status confirms the outcome.
 
 ### FR-08: Customer notification
+
 - Generate a draft using verified facts and approved templates.
 - Send only after the relevant outcome is known.
 - Distinguish approved, processing, completed, rejected, and needs-information messages.
@@ -161,12 +175,14 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Avoid exposing internal risk signals, staff notes, or sensitive account details.
 
 ### FR-09: CRM and case management
+
 - Maintain an internal support case as the MVP source of truth.
 - Record status, assigned user, customer, messages, transaction references, refund operation, and timestamps.
 - Provide an adapter boundary for an external CRM later.
 - Update case status from verified workflow events, not from an LLM-generated narrative.
 
 ### FR-10: Audit and observability
+
 - Record case creation, AI extraction, customer matching, policy evaluation, approval, rejection, payment submission, provider events, reconciliation, email notification, and administrative changes.
 - Audit records must be append-only at the application level.
 - Include actor, action, target, timestamp, correlation ID, and sanitized before/after metadata where appropriate.
@@ -189,10 +205,12 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 ## 10. Key screens
 
 ### Support inbox
+
 - List and filter cases by status, priority, age, and assigned agent.
 - Show email subject, sender, intent classification, and current workflow state.
 
 ### Case detail
+
 - Conversation history.
 - AI-extracted fields and confidence.
 - Customer profile and verified transactions.
@@ -201,6 +219,7 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Refund timeline and audit events.
 
 ### Approval queue
+
 - Pending approvals.
 - Verified refund amount and currency.
 - Eligibility outcome and policy evidence.
@@ -208,11 +227,13 @@ RefundPilot centralizes this process and automates repetitive investigation and 
 - Confirmation step and reason capture.
 
 ### Refund operations
+
 - Processing, completed, failed, and pending-reconciliation operations.
 - Provider references and last status.
 - Controlled reconciliation/retry actions.
 
 ### Settings
+
 - Staff roles.
 - Policy versions.
 - Gmail and payment integration status.
@@ -240,6 +261,7 @@ The MVP is acceptable when all of the following are demonstrably true in a sandb
 ## 12. Non-functional requirements
 
 ### Security
+
 - OAuth credentials and API secrets stored outside source control.
 - Role-based access control and least privilege.
 - Input validation at every external boundary.
@@ -250,6 +272,7 @@ The MVP is acceptable when all of the following are demonstrably true in a sandb
 - Prompt-injection-resistant handling of email content and attachments.
 
 ### Reliability
+
 - Durable background jobs.
 - Retry only transient, safe operations.
 - Dead-letter handling and operator visibility.
@@ -258,13 +281,16 @@ The MVP is acceptable when all of the following are demonstrably true in a sandb
 - Database transactions around local state changes.
 
 ### Performance and scale
+
 Initial targets to validate during implementation:
+
 - Support inbox and case-detail API p95 under 500 ms for ordinary database-backed requests.
 - AI and external-provider latency are asynchronous and do not block the web request lifecycle.
 - Queue workers can scale independently.
 - No fixed throughput claim until load testing establishes a baseline.
 
 ### Maintainability
+
 - Clear module boundaries.
 - Strict TypeScript settings.
 - Shared schemas/contracts where appropriate.
@@ -273,55 +299,62 @@ Initial targets to validate during implementation:
 
 ## 13. Risks and mitigations
 
-| Risk | Mitigation |
-|---|---|
-| LLM hallucinates transaction facts | Use AI only for extraction/summarization; fetch facts from trusted systems |
-| Prompt injection in customer email | Treat message content as untrusted data; tool access is not exposed to the model |
-| Duplicate refunds | Idempotency keys, database constraints, operation ledger, reconciliation |
-| Provider timeout after accepting refund | Mark outcome unknown and reconcile before retry |
-| Wrong customer match | Require verified identity and manual review on ambiguity |
-| Incorrect policy configuration | Versioned policies, tests, admin permissions, audit trail |
-| Gmail webhook/push delivery gaps | Durable cursor/history sync and periodic reconciliation |
-| Sensitive data leakage | Minimize storage, redact logs, protect secrets, access controls |
+| Risk                                    | Mitigation                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| LLM hallucinates transaction facts      | Use AI only for extraction/summarization; fetch facts from trusted systems       |
+| Prompt injection in customer email      | Treat message content as untrusted data; tool access is not exposed to the model |
+| Duplicate refunds                       | Idempotency keys, database constraints, operation ledger, reconciliation         |
+| Provider timeout after accepting refund | Mark outcome unknown and reconcile before retry                                  |
+| Wrong customer match                    | Require verified identity and manual review on ambiguity                         |
+| Incorrect policy configuration          | Versioned policies, tests, admin permissions, audit trail                        |
+| Gmail webhook/push delivery gaps        | Durable cursor/history sync and periodic reconciliation                          |
+| Sensitive data leakage                  | Minimize storage, redact logs, protect secrets, access controls                  |
 
 ## 14. Delivery plan
 
 ### Phase 0 — Validation and foundation
+
 - Confirm Paystack refund API support, eligibility constraints, required identifiers, webhook events, and sandbox behavior.
 - Confirm Gmail OAuth scopes and ingestion approach.
 - Create repository, CI, Docker development environment, and architecture baseline.
 
 ### Phase 1 — Domain foundation
+
 - Database schema and migrations.
 - Customer, transaction, support case, policy, refund, approval, and audit models.
 - Refund state machine.
 - Deterministic policy engine and tests.
 
 ### Phase 2 — Email and AI intake
+
 - Gmail test mailbox integration.
 - Idempotent ingestion.
 - AI classification and structured extraction.
 - Manual-review fallback.
 
 ### Phase 3 — Investigation and approval
+
 - Customer/transaction lookup.
 - Policy evidence view.
 - React support inbox and case detail.
 - Role-based approval workflow.
 
 ### Phase 4 — Payment and reconciliation
+
 - Payment provider adapter.
 - Sandbox refund execution.
 - Idempotency and webhook verification.
 - Pending/unknown outcome reconciliation.
 
 ### Phase 5 — Notifications and CRM
+
 - Customer email templates.
 - Verified-outcome notification rules.
 - Internal CRM/case timeline.
 - Optional external CRM adapter.
 
 ### Phase 6 — Hardening and release
+
 - Security review.
 - End-to-end and failure-injection tests.
 - Observability and operational runbooks.

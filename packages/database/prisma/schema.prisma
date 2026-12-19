@@ -88,6 +88,7 @@ model Transaction {
   status            TransactionStatus
   amountMinor       Int
   currency          String            @db.Char(3)
+  productCode       String?
   purchasedAt       DateTime
   createdAt         DateTime          @default(now())
   customer          Customer          @relation(fields: [customerId], references: [id])
@@ -103,6 +104,7 @@ model SupportCase {
   status        CaseStatus         @default(RECEIVED)
   subject       String
   correlationId String             @unique
+  gmailThreadId String?            @unique
   version       Int                @default(1)
   customerId    String?
   createdAt     DateTime           @default(now())
@@ -116,9 +118,9 @@ model SupportCase {
 }
 
 model EmailMessage {
-  id             String      @id @default(cuid())
+  id             String          @id @default(cuid())
   supportCaseId  String
-  gmailMessageId String      @unique
+  gmailMessageId String          @unique
   gmailThreadId  String
   sender         String
   recipients     String[]
@@ -126,8 +128,8 @@ model EmailMessage {
   bodyText       String
   receivedAt     DateTime
   attachments    Json
-  createdAt      DateTime    @default(now())
-  supportCase    SupportCase @relation(fields: [supportCaseId], references: [id])
+  createdAt      DateTime        @default(now())
+  supportCase    SupportCase     @relation(fields: [supportCaseId], references: [id])
   analyses       EmailAnalysis[]
 
   @@index([gmailThreadId, receivedAt])
@@ -150,12 +152,12 @@ model EmailAnalysis {
 }
 
 model GmailMailbox {
-  id              String   @id @default(cuid())
-  emailAddress    String   @unique
-  lastHistoryId   String?
-  watchExpiresAt  DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String    @id @default(cuid())
+  emailAddress   String    @unique
+  lastHistoryId  String?
+  watchExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }
 
 model RefundPolicy {
@@ -194,22 +196,23 @@ model PolicyEvaluation {
 }
 
 model Approval {
-  id                 String           @id @default(cuid())
-  supportCaseId      String
-  policyEvaluationId String
-  transactionId      String
-  approverId         String
-  decision           ApprovalDecision
-  amountMinor        Int
-  currency           String           @db.Char(3)
-  reason             String?
-  expiresAt          DateTime
-  invalidatedAt      DateTime?
-  createdAt          DateTime         @default(now())
-  supportCase        SupportCase      @relation(fields: [supportCaseId], references: [id])
-  policyEvaluation   PolicyEvaluation @relation(fields: [policyEvaluationId], references: [id])
-  transaction        Transaction      @relation(fields: [transactionId], references: [id])
-  approver           User             @relation(fields: [approverId], references: [id])
+  id                       String           @id @default(cuid())
+  supportCaseId            String
+  policyEvaluationId       String
+  transactionId            String
+  approverId               String
+  decision                 ApprovalDecision
+  amountMinor              Int
+  currency                 String           @db.Char(3)
+  customerIdentityVerified Boolean          @default(false)
+  reason                   String?
+  expiresAt                DateTime
+  invalidatedAt            DateTime?
+  createdAt                DateTime         @default(now())
+  supportCase              SupportCase      @relation(fields: [supportCaseId], references: [id])
+  policyEvaluation         PolicyEvaluation @relation(fields: [policyEvaluationId], references: [id])
+  transaction              Transaction      @relation(fields: [transactionId], references: [id])
+  approver                 User             @relation(fields: [approverId], references: [id])
 
   @@index([supportCaseId, decision, expiresAt])
 }

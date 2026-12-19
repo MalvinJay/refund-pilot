@@ -1,20 +1,21 @@
 # Paystack refund capability spike
 
 **Status:** Documentation review complete; sandbox execution validation is required before adapter implementation.  
-**Reviewed:** 2026-12-16
+**Reviewed:** 2026-12-18
 
 ## Findings
 
-| Capability | Result | RefundPilot implication |
-|---|---|---|
-| Full refunds | Supported when `amount` is omitted | The provider adapter can represent a full refund without calculating the original total for the request payload. |
-| Partial refunds | Supported using an integer `amount` in the currency subunit, bounded by the original transaction amount | Enforce the remaining refundable balance locally; the documented limit is against the original amount. |
-| Transaction reference | Create Refund accepts a completed transaction ID or reference | Persist a verified provider transaction reference; never use an email-supplied value. |
-| Duplicate prevention | A caller-supplied unique refund `reference` is accepted once | Map the durable local idempotency key to a Paystack-compliant reference (8–64 alphanumeric, `_`, or `-`). Reconcile by reference after an ambiguous result; do not blindly retry. |
-| Refund lookup | List Refunds filters by reference; Fetch Refund retrieves by ID | Persist both the local reference and provider refund ID for reconciliation. |
-| Lifecycle | `pending`, `processing`, `needs-attention`, `failed`, and `processed` are documented | API acceptance is not customer completion. `needs-attention` requires a controlled human/data-collection flow. |
-| Webhooks | Refund lifecycle events are available | Implement verified, replay-safe raw-body webhook handling before enabling an adapter. |
-| Currency | Current v2 API documents GHS, KES, NGN, USD, and ZAR | Test eligibility for the intended merchant account, market, and payment channel. |
+| Capability             | Result                                                                                                                                                                                | RefundPilot implication                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Full refunds           | Supported when `amount` is omitted                                                                                                                                                    | The provider adapter can represent a full refund without calculating the original total for the request payload.                                                                           |
+| Partial refunds        | Supported using an integer `amount` in the currency subunit, bounded by the original transaction amount                                                                               | Enforce the remaining refundable balance locally; the documented limit is against the original amount.                                                                                     |
+| Transaction reference  | Create Refund accepts a completed transaction ID or reference                                                                                                                         | Persist a verified provider transaction reference; never use an email-supplied value.                                                                                                      |
+| Duplicate prevention   | A caller-supplied unique refund `reference` is accepted once                                                                                                                          | Map the durable local idempotency key to a Paystack-compliant reference (8–64 alphanumeric, `_`, or `-`). Reconcile by reference after an ambiguous result; do not blindly retry.          |
+| Refund lookup          | List Refunds filters by reference; Fetch Refund retrieves by ID                                                                                                                       | Persist both the local reference and provider refund ID for reconciliation.                                                                                                                |
+| Lifecycle              | `pending`, `processing`, `needs-attention`, `failed`, and `processed` are documented                                                                                                  | API acceptance is not customer completion. `needs-attention` requires a controlled human/data-collection flow.                                                                             |
+| Webhooks               | Refund lifecycle events are available                                                                                                                                                 | Implement verified, replay-safe raw-body webhook handling before enabling an adapter.                                                                                                      |
+| Currency               | Current docs list GHS as 100 pesewas per cedi (two decimal places), with a GHS 0.10 transaction minimum; supported market/currency availability still depends on the merchant account | Store GHS values in pesewas (`amountMinor`), and validate intended account and payment channel in sandbox.                                                                                 |
+| Provider refund limits | Refunds may be partial or full, cannot exceed the original transaction amount, and are limited to transactions made within the last year                                              | The local 30-day development sample is a configurable illustration, not a confirmed merchant policy. Select the actual window and product eligibility with the business before production. |
 
 ## Required sandbox validation gate
 

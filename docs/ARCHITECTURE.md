@@ -34,19 +34,19 @@ flowchart LR
 
 ## 2. System boundaries and ownership
 
-| Component | Owns | Must not own |
-|---|---|---|
-| React dashboard | User interaction and presentation | Policy authority or payment secrets |
-| Backend API | Authentication, authorization, domain operations | Workflow scheduling delegated to n8n/queues |
-| Domain modules | Case, customer, policy, approval, refund state | Provider-specific transport details |
-| AI adapter | Classification, extraction, summaries, drafts | Authorization, trusted transaction facts, payment execution |
-| Policy engine | Deterministic eligibility result | LLM reasoning |
-| Approval service | Human authorization record | Payment-provider execution |
-| Refund service | Refund operation lifecycle and idempotency | Direct provider-specific payload construction |
-| Provider adapter | Provider API and webhook mapping | Business eligibility decisions |
-| n8n | External event orchestration and integration glue | Source of truth for refund state |
-| PostgreSQL | Durable business records | Ephemeral queue delivery |
-| Redis/BullMQ | Job delivery and retry coordination | Financial ledger/system of record |
+| Component        | Owns                                              | Must not own                                                |
+| ---------------- | ------------------------------------------------- | ----------------------------------------------------------- |
+| React dashboard  | User interaction and presentation                 | Policy authority or payment secrets                         |
+| Backend API      | Authentication, authorization, domain operations  | Workflow scheduling delegated to n8n/queues                 |
+| Domain modules   | Case, customer, policy, approval, refund state    | Provider-specific transport details                         |
+| AI adapter       | Classification, extraction, summaries, drafts     | Authorization, trusted transaction facts, payment execution |
+| Policy engine    | Deterministic eligibility result                  | LLM reasoning                                               |
+| Approval service | Human authorization record                        | Payment-provider execution                                  |
+| Refund service   | Refund operation lifecycle and idempotency        | Direct provider-specific payload construction               |
+| Provider adapter | Provider API and webhook mapping                  | Business eligibility decisions                              |
+| n8n              | External event orchestration and integration glue | Source of truth for refund state                            |
+| PostgreSQL       | Durable business records                          | Ephemeral queue delivery                                    |
+| Redis/BullMQ     | Job delivery and retry coordination               | Financial ledger/system of record                           |
 
 ## 3. Backend module design
 
@@ -182,6 +182,7 @@ stateDiagram-v2
 ```
 
 Implementation notes:
+
 - Enforce transitions in a domain service, not in frontend code or n8n.
 - Reject illegal transitions.
 - Persist transition history/audit events.
@@ -195,10 +196,11 @@ Implementation notes:
 
 1. Gmail event/polling trigger receives message reference.
 2. n8n calls backend ingestion endpoint using service authentication.
-3. Backend validates request and deduplicates by Gmail message ID.
-4. Backend persists the message reference and support case.
-5. Backend enqueues analysis job.
-6. n8n records delivery result and correlation ID; it does not independently decide case state.
+3. Backend validates the message and deduplicates by Gmail message ID.
+4. Backend resolves the unique Gmail thread to its existing support case, or creates one case for a new thread.
+5. Backend appends the message, records an audit event, and enqueues analysis when the case is open.
+6. Analysis uses recent messages from the case's thread as context so a customer reply can complete an earlier request.
+7. n8n records delivery result and correlation ID; it does not independently decide case state.
 
 ### Workflow B — investigation
 
@@ -238,6 +240,7 @@ Implementation notes:
 ## 7. AI design and trust boundaries
 
 ### Permitted AI tasks
+
 - Intent classification.
 - Entity and date extraction from customer-provided text.
 - Summarization of verified records.
@@ -245,6 +248,7 @@ Implementation notes:
 - Customer response drafting using approved templates and verified facts.
 
 ### Prohibited AI tasks
+
 - Approving/rejecting a refund as an authoritative action.
 - Choosing a final refundable amount without backend calculation.
 - Calling payment APIs directly.
@@ -278,6 +282,7 @@ Implementation notes:
 This is an extraction result, not a trusted record. Validate types, enums, length limits, and schema version. Resolve all candidates against trusted backend records. Do not allow model-provided IDs or amounts to become authoritative.
 
 ### Prompt-injection controls
+
 - Email text and attachments are untrusted data.
 - Keep system instructions and tool permissions outside user content.
 - Do not expose payment or administrative tools to the model.
@@ -290,23 +295,24 @@ This is an extraction result, not a trusted record. Validate types, enums, lengt
 
 Use `/api/v1`. Exact request/response schemas should live in shared contracts and be generated/validated consistently.
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/v1/integrations/gmail/events` | Receive normalized Gmail event/message reference |
-| GET | `/api/v1/cases` | List/filter support cases |
-| GET | `/api/v1/cases/:caseId` | Case detail and timeline |
-| POST | `/api/v1/cases/:caseId/reanalyze` | Request controlled re-analysis |
-| POST | `/api/v1/cases/:caseId/request-information` | Record request for more information |
-| POST | `/api/v1/cases/:caseId/approve` | Approve a specific refund proposal |
-| POST | `/api/v1/cases/:caseId/reject` | Reject a proposal |
-| GET | `/api/v1/refunds` | List refund operations |
-| GET | `/api/v1/refunds/:refundId` | Refund operation detail |
-| POST | `/api/v1/refunds/:refundId/reconcile` | Authorized reconciliation request |
-| POST | `/api/v1/webhooks/payments/:provider` | Receive provider webhook |
-| GET | `/api/v1/health/live` | Liveness |
-| GET | `/api/v1/health/ready` | Readiness |
+| Method | Endpoint                                    | Purpose                                          |
+| ------ | ------------------------------------------- | ------------------------------------------------ |
+| POST   | `/api/v1/integrations/gmail/events`         | Receive normalized Gmail event/message reference |
+| GET    | `/api/v1/cases`                             | List/filter support cases                        |
+| GET    | `/api/v1/cases/:caseId`                     | Case detail and timeline                         |
+| POST   | `/api/v1/cases/:caseId/reanalyze`           | Request controlled re-analysis                   |
+| POST   | `/api/v1/cases/:caseId/request-information` | Record request for more information              |
+| POST   | `/api/v1/cases/:caseId/approve`             | Approve a specific refund proposal               |
+| POST   | `/api/v1/cases/:caseId/reject`              | Reject a proposal                                |
+| GET    | `/api/v1/refunds`                           | List refund operations                           |
+| GET    | `/api/v1/refunds/:refundId`                 | Refund operation detail                          |
+| POST   | `/api/v1/refunds/:refundId/reconcile`       | Authorized reconciliation request                |
+| POST   | `/api/v1/webhooks/payments/:provider`       | Receive provider webhook                         |
+| GET    | `/api/v1/health/live`                       | Liveness                                         |
+| GET    | `/api/v1/health/ready`                      | Readiness                                        |
 
 API rules:
+
 - Require authentication for dashboard endpoints.
 - Require service authentication for integration endpoints.
 - Require role checks and explicit confirmation for approval actions.
@@ -333,9 +339,7 @@ export interface PaymentProvider {
     reason?: string;
   }): Promise<ProviderRefundResult>;
 
-  getRefund(input: {
-    providerRefundReference: string;
-  }): Promise<ProviderRefundResult>;
+  getRefund(input: { providerRefundReference: string }): Promise<ProviderRefundResult>;
 
   verifyWebhook(input: {
     rawBody: Buffer;
@@ -345,6 +349,7 @@ export interface PaymentProvider {
 ```
 
 The actual interface must reflect the selected provider's capabilities. Do not assume Paystack supports every operation or idempotency behavior in the same way as another provider. Before implementing the adapter, perform a capability spike covering:
+
 - Supported transaction types and currencies.
 - Refund API requirements and amount constraints.
 - Full versus partial refund support.
@@ -375,6 +380,7 @@ If the provider does not offer native idempotency, RefundPilot must still preven
 ## 11. Reliability and consistency
 
 ### Idempotency
+
 - Gmail ingestion: unique provider message ID.
 - Provider webhooks: unique event ID or documented fingerprint.
 - Refund creation: unique internal idempotency key and unique operation constraint.
@@ -382,9 +388,11 @@ If the provider does not offer native idempotency, RefundPilot must still preven
 - Queue jobs: idempotent handlers; do not rely on queue delivery being exactly once.
 
 ### Transactional outbox
+
 Use an outbox table for important domain events that must trigger queue work or integrations. Write the business state change and outbox event in one database transaction. A dispatcher publishes pending outbox events and marks them delivered. This avoids losing an event between committing the database and enqueueing work.
 
 ### Retry policy
+
 - Retry transient network errors with bounded exponential backoff and jitter.
 - Do not retry validation, authorization, or policy failures.
 - Do not blindly retry financial writes after a timeout.
@@ -392,6 +400,7 @@ Use an outbox table for important domain events that must trigger queue work or 
 - Reconcile unknown provider outcomes before any subsequent submission.
 
 ### Concurrency
+
 - Use optimistic concurrency/version checks for approval and case transitions.
 - Lock or atomically reserve refundable balance during refund creation.
 - Re-check remaining refundable balance immediately before execution.
@@ -402,6 +411,7 @@ Use an outbox table for important domain events that must trigger queue work or 
 Every request and asynchronous operation should carry a correlation ID.
 
 Track:
+
 - Gmail ingestion successes, failures, and duplicate deliveries.
 - AI latency, schema failures, and manual-review rates.
 - Customer-match failures.
@@ -436,6 +446,7 @@ Use separate local, development/staging, and production environments. Start with
 ## 14. Test strategy
 
 ### Unit
+
 - Policy evaluation boundaries.
 - State-machine transitions.
 - Amount calculations and currency handling.
@@ -444,6 +455,7 @@ Use separate local, development/staging, and production environments. Start with
 - AI output schema validation.
 
 ### Integration
+
 - PostgreSQL transactions and constraints.
 - Redis/BullMQ job handlers.
 - Gmail ingestion deduplication.
@@ -452,6 +464,7 @@ Use separate local, development/staging, and production environments. Start with
 - Outbox dispatch and replay.
 
 ### End-to-end
+
 - Eligible request through approval and sandbox refund.
 - Ineligible request never reaches provider execution.
 - Uncertain identity goes to manual review.
@@ -461,6 +474,7 @@ Use separate local, development/staging, and production environments. Start with
 - Customer confirmation waits for verified provider outcome.
 
 ### Security and resilience
+
 - Unauthorized approval attempts.
 - Prompt injection in email content.
 - Invalid and replayed webhook signatures/events.

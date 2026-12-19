@@ -1,0 +1,2 @@
+ALTER TABLE "Approval"
+ADD COLUMN "customerIdentityVerified" BOOLEAN NOT NULL DEFAULT FALSE;

@@ -32,16 +32,17 @@ RefundPilot receives customer refund requests, extracts intent, retrieves verifi
 
 The platform and refund-domain foundations are implemented. Email intake is direct Gmail API + Google Cloud Pub/Sub; n8n is not part of the runtime path. Payment execution remains intentionally disabled until the provider capability spike and sandbox validation are complete.
 
-Next implementation milestone:
+Next setup steps:
 
 1. Configure the dedicated Gmail test mailbox, Google OAuth refresh token, and Google Cloud Pub/Sub values listed in `.env.example`.
 2. Create the `refundpilot-gmail` Pub/Sub topic and push subscription to `POST /api/v1/integrations/gmail/push`; configure an OIDC service account identity for the subscription.
 3. Grant `gmail-api-push@system.gserviceaccount.com` publisher permission on that topic, then start the API to create and renew the Gmail watch.
 4. Configure `OPENAI_API_KEY` to enable schema-constrained extraction. Missing, invalid, ambiguous, or low-confidence analysis is routed to manual review.
-5. Keep all payment execution disabled pending Paystack sandbox validation.
+5. Configure a separate Google Identity Services web client in `STAFF_GOOGLE_CLIENT_ID`; add the dashboard origin to its authorized JavaScript origins. Provision staff in the `User` table with explicit roles. The dashboard API fails closed until this is configured.
+6. Keep all payment execution disabled pending Paystack sandbox validation.
 
 ## Status
 
-**Stage:** Email intake in progress  
+**Stage:** Phase 3 investigation in progress
 **Release target:** MVP  
-**Status:** Milestones 1 and 2 complete; normalized Gmail intake and idempotent persistence implemented
+**Status:** Gmail intake, investigation views, configured local GHS sample fixtures, Google OIDC staff sign-in, and human approval/rejection/request-information decisions are implemented. Production policy values and staff sign-in/roles require operator configuration. Payment execution remains gated on Phase 4 Paystack sandbox validation.

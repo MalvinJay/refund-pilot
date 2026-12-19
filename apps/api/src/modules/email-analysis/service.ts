@@ -1,6 +1,7 @@
 import type { EmailExtraction } from '@refund-pilot/contracts';
 import { CaseStatus } from '@refund-pilot/database';
-import type { EmailAnalyzer } from './analyzer.js';
+import { EmailAnalyzerFailure, type EmailAnalyzer } from './analyzer.js';
+import type { CaseInvestigationService } from '../refund-domain/investigation.js';
 
 type Message = {
   id: string;
@@ -15,6 +16,12 @@ export interface EmailAnalysisDatabase {
       where: { id: string };
       select: { id: true; supportCaseId: true; sender: true; subject: true; bodyText: true };
     }): Promise<Message | null>;
+    findMany?(args: {
+      where: { supportCaseId: string };
+      orderBy: { receivedAt: 'desc' };
+      take: number;
+      select: { sender: true; subject: true; bodyText: true; receivedAt: true };
+    }): Promise<Array<Pick<Message, 'sender' | 'subject' | 'bodyText'> & { receivedAt: Date }>>;
   };
   emailAnalysis: {
     findUnique(args: {
@@ -58,6 +65,7 @@ export class EmailAnalysisService {
   constructor(
     private readonly database: EmailAnalysisDatabase,
     private readonly analyzer?: EmailAnalyzer,
+    private readonly investigation?: CaseInvestigationService,
   ) {}
 
   async process(input: { emailMessageId: string; supportCaseId: string }): Promise<void> {
@@ -75,12 +83,33 @@ export class EmailAnalysisService {
     if (!message || message.supportCaseId !== input.supportCaseId)
       throw new Error('Email analysis target was not found');
 
+    const priorMessages = await this.database.emailMessage.findMany?.({
+      where: { supportCaseId: input.supportCaseId },
+      orderBy: { receivedAt: 'desc' },
+      take: 20,
+      select: { sender: true, subject: true, bodyText: true, receivedAt: true },
+    });
+    const conversationText = priorMessages?.length
+      ? priorMessages
+          .reverse()
+          .map(
+            (item) =>
+              `From: ${item.sender}\nDate: ${item.receivedAt.toISOString()}\nSubject: ${item.subject}\n${item.bodyText}`,
+          )
+          .join('\n\n--- Earlier or later customer message ---\n\n')
+          .slice(-50_000)
+      : message.bodyText;
+    const analysisMessage = { ...message, bodyText: conversationText };
+
     let extraction: EmailExtraction | null = null;
+    let failureCode = 'analysis_unavailable_or_invalid';
     try {
-      extraction = this.analyzer ? await this.analyzer.analyze(message) : null;
-    } catch {
+      extraction = this.analyzer ? await this.analyzer.analyze(analysisMessage) : null;
+    } catch (error) {
       extraction = null;
+      if (error instanceof EmailAnalyzerFailure) failureCode = error.code;
     }
+    const storedExtraction = extraction ?? fallbackExtraction(analysisMessage);
     const manualReview =
       !extraction ||
       extraction.confidence < 0.8 ||
@@ -92,7 +121,7 @@ export class EmailAnalysisService {
         data: {
           supportCaseId: message.supportCaseId,
           emailMessageId: message.id,
-          extraction: extraction ?? fallbackExtraction(),
+          extraction: storedExtraction,
           model:
             this.analyzer instanceof Object && 'model' in this.analyzer
               ? String(this.analyzer.model)
@@ -111,18 +140,36 @@ export class EmailAnalysisService {
           targetType: 'email_message',
           targetId: message.id,
           correlationId: `email-analysis:${message.id}`,
-          metadata: { status },
+          metadata: { status, ...(extraction ? {} : { failureCode }) },
         },
       });
     });
+    if (storedExtraction.intent === 'refund_request' && this.investigation) {
+      await this.investigation.investigate({
+        caseId: message.supportCaseId,
+        sender: message.sender,
+        extraction: storedExtraction,
+      });
+    }
   }
 }
 
-function fallbackExtraction(): EmailExtraction {
+export function fallbackExtraction(message: Message): EmailExtraction {
+  const searchable = `${message.subject}\n${message.bodyText}`;
+  const statusInquiry =
+    /\brefund\b.{0,30}\b(status|update|progress)\b|\b(status|update|progress)\b.{0,30}\brefund\b/i.test(
+      searchable,
+    );
+  const intent = statusInquiry
+    ? 'refund_status_enquiry'
+    : /\brefund\b/i.test(searchable)
+      ? 'refund_request'
+      : 'unknown';
+  const reference = /\bT\d{15}\b/.exec(searchable)?.[0] ?? null;
   return {
-    intent: 'unknown',
-    customerEmailCandidate: null,
-    transactionReferenceCandidate: null,
+    intent,
+    customerEmailCandidate: message.sender.trim().toLowerCase(),
+    transactionReferenceCandidate: reference,
     productCandidate: null,
     reason: null,
     requestedAmountText: null,

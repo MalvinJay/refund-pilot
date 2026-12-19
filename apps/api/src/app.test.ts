@@ -32,6 +32,20 @@ describe('health endpoints', () => {
   });
 });
 
+describe('staff-protected dashboard endpoints', () => {
+  it('does not expose cases when staff OIDC is not configured', async () => {
+    const app = createApp({
+      database: { $queryRaw: vi.fn(), supportCase: { findMany: vi.fn() } } as never,
+      redis: { ping: vi.fn() } as never,
+    });
+
+    await request(app)
+      .get('/api/v1/cases')
+      .expect(503, { code: 'staff_authentication_not_configured' });
+    await request(app).get('/api/v1/auth/config').expect(200, { googleClientId: null });
+  });
+});
+
 describe('Gmail intake endpoint', () => {
   const intakeService = { ingest: vi.fn() } as unknown as EmailIntakeService;
   const app = createApp({

@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "seed:dev": "tsx scripts/seed-dev-data.ts",
+    "provision:staff": "tsx scripts/provision-staff.ts",
+    "reconcile:paystack": "tsx scripts/reconcile-paystack-transaction.ts",
+    "recover:case": "tsx scripts/recover-manual-review-case.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "lint": "tsc -p tsconfig.json --noEmit",

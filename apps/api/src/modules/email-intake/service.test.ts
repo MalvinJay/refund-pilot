@@ -12,13 +12,20 @@ const event = {
   attachments: [],
 };
 
-function createDatabase(existing: { id: string; supportCaseId: string } | null = null) {
+function createDatabase(
+  existing: { id: string; supportCaseId: string } | null = null,
+  threadCase: { id: string; status: string; version: number } | null = null,
+) {
   const transaction = {
     emailMessage: {
       findUnique: vi.fn().mockResolvedValue(existing),
       create: vi.fn().mockResolvedValue({ id: 'email-1', supportCaseId: 'case-1' }),
     },
-    supportCase: { create: vi.fn().mockResolvedValue({ id: 'case-1' }) },
+    supportCase: {
+      findUnique: vi.fn().mockResolvedValue(threadCase),
+      create: vi.fn().mockResolvedValue({ id: 'case-1', status: 'ANALYZING', version: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     auditEvent: { create: vi.fn().mockResolvedValue({}) },
     outboxEvent: { create: vi.fn().mockResolvedValue({}) },
   };
@@ -39,7 +46,11 @@ describe('EmailIntakeService', () => {
       duplicate: false,
     });
     expect(transaction.supportCase.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ subject: 'Refund request', status: 'ANALYZING' }),
+      data: expect.objectContaining({
+        subject: 'Refund request',
+        status: 'ANALYZING',
+        gmailThreadId: event.threadId,
+      }),
     });
     expect(transaction.outboxEvent.create).toHaveBeenCalledWith({
       data: {

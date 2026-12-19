@@ -7,6 +7,7 @@ import { EmailAnalysisService } from './modules/email-analysis/service.js';
 import { OpenAiEmailAnalyzer } from './modules/email-analysis/analyzer.js';
 import { createEmailAnalysisQueue, createEmailAnalysisWorker, OutboxDispatcher } from './queue.js';
 import { DirectGmailService } from './modules/gmail/service.js';
+import { CaseInvestigationService } from './modules/refund-domain/investigation.js';
 
 const database = new PrismaClient();
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
@@ -17,7 +18,7 @@ const analyzer = env.OPENAI_API_KEY
   : undefined;
 const emailAnalysisWorker = createEmailAnalysisWorker(
   queueConnection,
-  new EmailAnalysisService(database, analyzer),
+  new EmailAnalysisService(database, analyzer, new CaseInvestigationService(database as never)),
 );
 const outboxDispatcher = new OutboxDispatcher(database, emailAnalysisQueue);
 const outboxTimer = setInterval(
@@ -38,7 +39,7 @@ const gmailConfigured = Boolean(
     env.GMAIL_PUBSUB_SERVICE_ACCOUNT_EMAIL,
 );
 const directGmail = gmailConfigured
-  ? new DirectGmailService(database, new EmailIntakeService(database), {
+  ? new DirectGmailService(database, new EmailIntakeService(database as never), {
       mailboxAddress: env.GMAIL_MAILBOX_ADDRESS!,
       clientId: env.GOOGLE_OAUTH_CLIENT_ID!,
       clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET!,
@@ -49,11 +50,12 @@ const directGmail = gmailConfigured
 const app = createApp({
   database,
   redis,
+  staffGoogleClientId: env.STAFF_GOOGLE_CLIENT_ID,
   ...(env.INTEGRATION_API_KEY
     ? {
         gmailIntake: {
           serviceKey: env.INTEGRATION_API_KEY,
-          service: new EmailIntakeService(database),
+          service: new EmailIntakeService(database as never),
         },
       }
     : {}),

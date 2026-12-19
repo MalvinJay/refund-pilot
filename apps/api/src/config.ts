@@ -12,6 +12,7 @@ const environmentSchema = z.object({
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
   INTEGRATION_API_KEY: z.string().min(32).optional(),
+  STAFF_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   OPENAI_API_KEY: z.string().min(20).optional(),
   OPENAI_EMAIL_ANALYSIS_MODEL: z.string().min(1).default('gpt-4o-mini'),
   GMAIL_MAILBOX_ADDRESS: z.string().email().optional(),

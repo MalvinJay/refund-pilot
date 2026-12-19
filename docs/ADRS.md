@@ -57,3 +57,10 @@ This document records material architectural decisions. Add new decisions rather
 - **Decision:** Use schema-constrained AI outputs for classification, extraction, summaries, and drafts. Validate and verify all extracted candidates against trusted records.
 - **Context:** Customer email may be ambiguous or malicious; models can hallucinate.
 - **Consequences:** Manual-review fallback is mandatory. The model has no payment or administrative tools.
+
+## ADR-010: Google OIDC for staff dashboard identity
+
+- **Status:** Accepted for the MVP dashboard
+- **Decision:** Use Google Identity Services to obtain staff ID tokens and verify them in the API with Google's maintained authentication library. Require a verified email and a pre-provisioned `User` record; roles remain database-controlled. Use a dedicated staff OAuth client ID, separate from the Gmail mailbox OAuth client.
+- **Context:** The dashboard needs a mature sign-in flow, while approval authority must come from trusted staff records rather than browser-provided roles or identity headers.
+- **Consequences:** Dashboard API routes fail closed until `STAFF_GOOGLE_CLIENT_ID` is configured. Tokens are kept in browser memory and sent as bearer credentials over HTTPS. User provisioning and role assignment remain an operator-controlled setup step. This auth decision does not authenticate a customer email sender; approvers must independently attest to requester identity.
