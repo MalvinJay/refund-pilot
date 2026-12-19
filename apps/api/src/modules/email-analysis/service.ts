@@ -111,10 +111,9 @@ export class EmailAnalysisService {
     }
     const storedExtraction = extraction ?? fallbackExtraction(analysisMessage);
     const manualReview =
-      !extraction ||
-      extraction.confidence < 0.8 ||
-      extraction.uncertaintyFlags.length > 0 ||
-      extraction.intent === 'unknown';
+      storedExtraction.confidence < 0.8 ||
+      storedExtraction.uncertaintyFlags.length > 0 ||
+      storedExtraction.intent === 'unknown';
     const status = manualReview ? 'manual_review' : 'extracted';
     await this.database.$transaction(async (db) => {
       await db.emailAnalysis.create({
@@ -123,7 +122,7 @@ export class EmailAnalysisService {
           emailMessageId: message.id,
           extraction: storedExtraction,
           model:
-            this.analyzer instanceof Object && 'model' in this.analyzer
+            extraction && this.analyzer instanceof Object && 'model' in this.analyzer
               ? String(this.analyzer.model)
               : null,
           status,
@@ -136,7 +135,13 @@ export class EmailAnalysisService {
       await db.auditEvent.create({
         data: {
           supportCaseId: message.supportCaseId,
-          action: manualReview ? 'email.analysis.manual_review' : 'email.analysis.completed',
+          action: extraction
+            ? manualReview
+              ? 'email.analysis.manual_review'
+              : 'email.analysis.completed'
+            : manualReview
+              ? 'email.analysis.manual_review'
+              : 'email.analysis.fallback_extracted',
           targetType: 'email_message',
           targetId: message.id,
           correlationId: `email-analysis:${message.id}`,
@@ -166,17 +171,30 @@ export function fallbackExtraction(message: Message): EmailExtraction {
       ? 'refund_request'
       : 'unknown';
   const reference = /\bT\d{15}\b/.exec(searchable)?.[0] ?? null;
+  const amountMatch =
+    /(?:refund\s+)?amount\s*(?:is|of|:)?\s*(?:GHS|GH₵)\s*([0-9][\d,]*(?:\.\d{1,2})?)/i.exec(
+      searchable,
+    );
+  const requestedAmountText = amountMatch?.[1]?.replaceAll(',', '') ?? null;
+  const completeDeterministicRequest =
+    intent === 'refund_request' && Boolean(reference && requestedAmountText);
+  const evidence: EmailExtraction['evidence'] = [];
+  const refundQuote = /\brefund\b[^\r\n]{0,160}/i.exec(searchable)?.[0]?.trim();
+  if (refundQuote) evidence.push({ field: 'intent', quote: refundQuote.slice(0, 500) });
+  if (reference) evidence.push({ field: 'transactionReferenceCandidate', quote: reference });
+  if (amountMatch?.[0])
+    evidence.push({ field: 'requestedAmountText', quote: amountMatch[0].trim().slice(0, 500) });
   return {
     intent,
     customerEmailCandidate: message.sender.trim().toLowerCase(),
     transactionReferenceCandidate: reference,
     productCandidate: null,
     reason: null,
-    requestedAmountText: null,
-    currencyCandidate: null,
+    requestedAmountText,
+    currencyCandidate: requestedAmountText ? 'GHS' : null,
     relevantDateText: null,
-    confidence: 0,
-    uncertaintyFlags: ['analysis_unavailable_or_invalid'],
-    evidence: [],
+    confidence: completeDeterministicRequest ? 0.9 : 0,
+    uncertaintyFlags: completeDeterministicRequest ? [] : ['analysis_unavailable_or_invalid'],
+    evidence,
   };
 }

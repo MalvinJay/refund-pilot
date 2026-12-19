@@ -1203,6 +1203,7 @@ export function Dashboard() {
                   gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.25fr) minmax(300px, .75fr)' },
                   gap: 2.25,
                   alignItems: 'start',
+                  pt: { xs: 1.5, sm: 2.75 },
                 }}
               >
                 <Stack spacing={2.25}>
@@ -1249,37 +1250,39 @@ export function Dashboard() {
                         )}
                       />
                     </Box>
-                    {detail.emailMessages.map((message) => (
-                      <Paper
-                        key={message.id}
-                        variant="outlined"
-                        sx={{ p: 2, borderRadius: 2.5, bgcolor: '#fbfcfe' }}
-                      >
-                        <Stack
-                          direction="row"
-                          justifyContent="space-between"
-                          spacing={1}
-                          sx={{ mb: 1 }}
+                    <Stack spacing={2.25}>
+                      {detail.emailMessages.map((message) => (
+                        <Paper
+                          key={message.id}
+                          variant="outlined"
+                          sx={{ p: 2, borderRadius: 2.5, bgcolor: '#fbfcfe' }}
                         >
-                          <Typography variant="caption" fontWeight={650}>
-                            {message.sender}
+                          <Stack
+                            direction="row"
+                            justifyContent="space-between"
+                            spacing={1}
+                            sx={{ mb: 1 }}
+                          >
+                            <Typography variant="caption" fontWeight={650}>
+                              {message.sender}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {new Date(message.receivedAt).toLocaleString()}
+                            </Typography>
+                          </Stack>
+                          <Typography variant="body2" fontWeight={700}>
+                            {message.subject}
                           </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {new Date(message.receivedAt).toLocaleString()}
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ whiteSpace: 'pre-wrap', mt: 1, lineHeight: 1.7 }}
+                          >
+                            {message.bodyText}
                           </Typography>
-                        </Stack>
-                        <Typography variant="body2" fontWeight={700}>
-                          {message.subject}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ whiteSpace: 'pre-wrap', mt: 1, lineHeight: 1.7 }}
-                        >
-                          {message.bodyText}
-                        </Typography>
-                      </Paper>
-                    ))}
+                        </Paper>
+                      ))}
+                    </Stack>
                   </DetailSection>
 
                   <DetailSection
