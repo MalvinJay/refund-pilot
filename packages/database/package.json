@@ -12,6 +12,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests"
   },
-  "dependencies": { "@prisma/client": "^6.19.0" },
-  "devDependencies": { "prisma": "^6.19.0", "typescript": "^5.9.3", "vitest": "^4.0.8" }
+  "dependencies": {
+    "@prisma/client": "^6.19.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.8"
+  }
 }
