@@ -36,6 +36,7 @@ function setup() {
     },
     approval: {
       count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn().mockResolvedValue({ id: 'approval-1' }),
     },
     auditEvent: { create: vi.fn().mockResolvedValue({}) },

@@ -23,20 +23,18 @@ function setup(overrides: Record<string, unknown> = {}) {
     customer: { findFirst: vi.fn().mockResolvedValue(customer) },
     transaction: { findFirst: vi.fn().mockResolvedValue(transaction) },
     refundPolicyVersion: {
-      findMany: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'policy-v1',
-            version: 1,
-            rules: {
-              refundWindowDays: 30,
-              eligibleProductCodes: ['basic'],
-              currencyMinorUnitExponent: { GHS: 2 },
-            },
-            policy: { name: 'Configured policy' },
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'policy-v1',
+          version: 1,
+          rules: {
+            refundWindowDays: 30,
+            eligibleProductCodes: ['basic'],
+            currencyMinorUnitExponent: { GHS: 2 },
           },
-        ]),
+          policy: { name: 'Configured policy' },
+        },
+      ]),
     },
     $transaction: vi.fn(async (callback: (arg: typeof tx) => Promise<unknown>) => callback(tx)),
     ...overrides,
