@@ -84,6 +84,7 @@ const app = createApp({
         },
       }
     : {}),
+  ...(directGmail ? { customerEmailSender: directGmail.sendCustomerEmail.bind(directGmail) } : {}),
 });
 const gmailWatchTimer = directGmail
   ? setInterval(

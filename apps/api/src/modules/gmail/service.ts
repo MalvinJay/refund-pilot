@@ -10,6 +10,15 @@ type GmailConfig = {
   cloudProjectId: string;
 };
 type GmailMessage = { id: string; threadId: string; internalDate?: string; payload?: MimePart };
+class GmailApiError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+  ) {
+    super(`Gmail API request failed with HTTP ${status} for ${path.split('?')[0]}`);
+    this.name = 'GmailApiError';
+  }
+}
 type MimePart = {
   mimeType?: string;
   filename?: string;
@@ -61,12 +70,43 @@ export class DirectGmailService {
       return;
     }
     const messageIds = await this.changedMessageIds(mailbox.lastHistoryId);
-    for (const messageId of messageIds)
-      await this.intake.ingest(await this.normalizedMessage(messageId));
+    let unavailableMessages = 0;
+    for (const messageId of messageIds) {
+      try {
+        await this.intake.ingest(await this.normalizedMessage(messageId));
+      } catch (error) {
+        // Gmail history can outlive a message: a user or retention rule may
+        // remove it before this push notification is synchronized. This is
+        // terminal for that message ID, so don't pin the mailbox cursor.
+        if (!(error instanceof GmailApiError) || error.status !== 404) throw error;
+        unavailableMessages += 1;
+      }
+    }
     await this.database.gmailMailbox.update({
       where: { emailAddress: this.config.mailboxAddress },
       data: { lastHistoryId: historyId },
     });
+    if (unavailableMessages > 0)
+      console.warn('Gmail sync skipped messages no longer available', { count: unavailableMessages });
+  }
+
+  async sendCustomerEmail(input: { to: string; subject: string; body: string }): Promise<string> {
+    const raw = [
+      `To: ${input.to}`,
+      `From: ${this.config.mailboxAddress}`,
+      `Subject: ${input.subject}`,
+      'Content-Type: text/plain; charset=utf-8',
+      'MIME-Version: 1.0',
+      '',
+      input.body,
+    ].join('\r\n');
+    const encoded = Buffer.from(raw, 'utf8').toString('base64url');
+    const result = await this.gmail<{ id: string }>('/messages/send', {
+      method: 'POST',
+      body: JSON.stringify({ raw: encoded }),
+    });
+    if (!result.id) throw new Error('Gmail send response did not include a message ID');
+    return result.id;
   }
 
   private async changedMessageIds(startHistoryId: string): Promise<string[]> {
@@ -120,7 +160,7 @@ export class DirectGmailService {
         ...options.headers,
       },
     });
-    if (!response.ok) throw new Error(`Gmail API request failed with HTTP ${response.status}`);
+    if (!response.ok) throw new GmailApiError(response.status, path);
     return response.json() as Promise<T>;
   }
 

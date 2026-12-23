@@ -124,6 +124,7 @@ erDiagram
     REFUND_OPERATION ||--o{ PROVIDER_EVENT : receives
     SUPPORT_CASE ||--o{ AUDIT_EVENT : records
     REFUND_OPERATION ||--o{ AUDIT_EVENT : records
+    SUPPORT_CASE ||--o{ CUSTOMER_NOTIFICATION : tracks
 ```
 
 ### Main records
@@ -140,6 +141,7 @@ erDiagram
 - `RefundOperation`: durable local operation, idempotency key, amount, currency, state, provider reference, attempt metadata, and timestamps.
 - `ProviderEvent`: verified provider webhook/event record and processing state.
 - `AuditEvent`: append-only record of actor, action, target, timestamp, correlation ID, and sanitized metadata.
+- `CustomerNotification`: fixed-template customer message, verified outcome, delivery state, and Gmail message reference. `UNKNOWN` is never retried automatically because Gmail send can succeed before a network failure is observed.
 
 ### Money representation
 
@@ -304,6 +306,7 @@ Use `/api/v1`. Exact request/response schemas should live in shared contracts an
 | POST   | `/api/v1/cases/:caseId/request-information` | Record request for more information              |
 | POST   | `/api/v1/cases/:caseId/approve`             | Approve a specific refund proposal               |
 | POST   | `/api/v1/cases/:caseId/reject`              | Reject a proposal                                |
+| POST   | `/api/v1/cases/:caseId/notifications`       | Send one outcome-eligible customer notification  |
 | GET    | `/api/v1/refunds`                           | List refund operations                           |
 | GET    | `/api/v1/refunds/:refundId`                 | Refund operation detail                          |
 | POST   | `/api/v1/refunds/:refundId/reconcile`       | Authorized reconciliation request                |

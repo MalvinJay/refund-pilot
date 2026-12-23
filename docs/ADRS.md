@@ -64,3 +64,10 @@ This document records material architectural decisions. Add new decisions rather
 - **Decision:** Use Google Identity Services to obtain staff ID tokens and verify them in the API with Google's maintained authentication library. Require a verified email and a pre-provisioned `User` record; roles remain database-controlled. Use a dedicated staff OAuth client ID, separate from the Gmail mailbox OAuth client.
 - **Context:** The dashboard needs a mature sign-in flow, while approval authority must come from trusted staff records rather than browser-provided roles or identity headers.
 - **Consequences:** Dashboard API routes fail closed until `STAFF_GOOGLE_CLIENT_ID` is configured. Tokens are kept in browser memory and sent as bearer credentials over HTTPS. User provisioning and role assignment remain an operator-controlled setup step. This auth decision does not authenticate a customer email sender; approvers must independently attest to requester identity.
+
+## ADR-011: Verified customer notifications and internal CRM timeline
+
+- **Status:** Accepted
+- **Decision:** Keep case history and notification delivery in PostgreSQL; send fixed customer email templates only after a persisted completed/failed provider outcome or a human rejection. Staff explicitly trigger delivery. Use a unique case/outcome key and preserve ambiguous Gmail send results as `UNKNOWN` without automatic retry.
+- **Context:** A provider's pending/accepted response is not proof that a refund completed, and Gmail send has no safe idempotency key for ambiguous network failures.
+- **Consequences:** The internal CRM timeline remains the case, message, refund, and audit data exposed by the staff case-detail API. External CRM synchronization awaits a provider decision. Gmail OAuth credentials must include permission to send mail before this endpoint can be used.

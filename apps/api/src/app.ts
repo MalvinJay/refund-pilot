@@ -10,6 +10,7 @@ import { DirectGmailService } from './modules/gmail/service.js';
 import { createApprovalRouter } from './modules/approvals/router.js';
 import { createPaystackWebhookRouter } from './modules/payments/paystack-webhook.js';
 import { createStaffAuthentication } from './modules/staff-auth/middleware.js';
+import { createCustomerNotificationRouter } from './modules/notifications/router.js';
 import type { PrismaClient } from '@refund-pilot/database';
 
 const pinoHttp = pinoHttpModule as unknown as (options: { redact: string[] }) => RequestHandler;
@@ -25,6 +26,7 @@ type AppDependencies = ReadinessDependencies & {
   staffGoogleClientId?: string;
   paystackSecretKey?: string;
   refundExecutionEnabled?: boolean;
+  customerEmailSender?: (input: { to: string; subject: string; body: string }) => Promise<string>;
 };
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -133,6 +135,7 @@ export function createApp(dependencies: AppDependencies): Express {
               createdAt: true,
             },
           },
+          notifications: { orderBy: { createdAt: 'asc' } },
         },
       });
       if (!item) return response.status(404).json({ code: 'case_not_found' });
@@ -149,6 +152,14 @@ export function createApp(dependencies: AppDependencies): Express {
       dependencies.refundExecutionEnabled ?? false,
     ),
   );
+  if (dependencies.customerEmailSender)
+    app.use(
+      createCustomerNotificationRouter(
+        dependencies.database as PrismaClient,
+        staffAuthentication,
+        dependencies.customerEmailSender,
+      ),
+    );
 
   app.get('/api/v1/health/live', (_request, response) => {
     response.status(200).json({ status: 'ok' });

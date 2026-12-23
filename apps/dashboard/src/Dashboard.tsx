@@ -143,6 +143,13 @@ type CaseDetail = Omit<CaseRow, 'emailMessages' | 'evaluations'> & {
     metadata: Record<string, unknown>;
     createdAt: string;
   }[];
+  notifications: {
+    id: string;
+    outcome: string;
+    status: string;
+    createdAt: string;
+    sentAt: string | null;
+  }[];
 };
 
 type StatusFilter = 'all' | 'pending' | 'review' | 'closed';
@@ -289,6 +296,7 @@ export function Dashboard() {
   const [informationRequestOpen, setInformationRequestOpen] = useState(false);
   const [informationRequestText, setInformationRequestText] = useState('');
   const [informationRequestBusy, setInformationRequestBusy] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [page, setPage] = useState(0);
@@ -542,6 +550,30 @@ export function Dashboard() {
       );
     } finally {
       setInformationRequestBusy(false);
+    }
+  }
+
+  async function sendOutcomeNotification() {
+    if (!detail) return;
+    if (!window.confirm('Send this verified outcome message to the matched customer email?'))
+      return;
+    setNotificationBusy(true);
+    setDetailError('');
+    try {
+      const response = await fetch(`/api/v1/cases/${encodeURIComponent(detail.id)}/notifications`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${staffToken}` },
+      });
+      const body = (await response.json().catch(() => ({}))) as { code?: string };
+      if (!response.ok) throw new Error(body.code ?? `notification_failed_${response.status}`);
+      const refreshed = await fetch(`/api/v1/cases/${encodeURIComponent(detail.id)}`, {
+        headers: { Authorization: `Bearer ${staffToken}` },
+      });
+      if (refreshed.ok) setDetail(((await refreshed.json()) as { case: CaseDetail }).case);
+    } catch (reason) {
+      setDetailError(reason instanceof Error ? reason.message : 'Could not send customer update.');
+    } finally {
+      setNotificationBusy(false);
     }
   }
 
@@ -1291,7 +1323,7 @@ export function Dashboard() {
                         <Paper
                           key={message.id}
                           variant="outlined"
-                          sx={{ p: 2, borderRadius: 2.5, bgcolor: '#fbfcfe' }}
+                          sx={{ p: 2, borderRadius: 2.5, bgcolor: '#fbfcfe', overflowX: 'scroll' }}
                         >
                           <Stack
                             direction="row"
@@ -1704,7 +1736,44 @@ export function Dashboard() {
                         No activity recorded.
                       </Typography>
                     )}
+                    {detail.notifications.length > 0 && (
+                      <Stack spacing={0.75} sx={{ mt: 1.5 }}>
+                        <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                          CUSTOMER EMAIL DELIVERY
+                        </Typography>
+                        {detail.notifications.map((notification) => (
+                          <Stack
+                            key={notification.id}
+                            direction="row"
+                            justifyContent="space-between"
+                          >
+                            <Typography variant="body2">
+                              {prettyLabel(notification.outcome)}
+                            </Typography>
+                            <Chip
+                              size="small"
+                              label={prettyLabel(notification.status)}
+                              color={notification.status === 'SENT' ? 'success' : 'warning'}
+                            />
+                          </Stack>
+                        ))}
+                      </Stack>
+                    )}
                   </DetailSection>
+                  {['COMPLETED', 'FAILED', 'REJECTED'].includes(detail.status) &&
+                    !detail.notifications.some(
+                      (item) => item.outcome.toUpperCase() === detail.status,
+                    ) && (
+                      <Button
+                        variant="contained"
+                        disabled={notificationBusy || !detail.customer}
+                        onClick={() => void sendOutcomeNotification()}
+                      >
+                        {notificationBusy
+                          ? 'Sending customer update…'
+                          : 'Send customer outcome email'}
+                      </Button>
+                    )}
                   {canRequestInformation &&
                     ['MANUAL_REVIEW', 'NEEDS_INFORMATION', 'PENDING_APPROVAL'].includes(
                       detail.status,

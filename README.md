@@ -43,6 +43,6 @@ Next setup steps:
 
 ## Status
 
-**Stage:** Phase 4 payment and reconciliation in progress
+**Stage:** Phase 5 notifications and CRM in progress
 **Release target:** MVP  
-**Status:** Phase 3 investigation and human approval are implemented. Phase 4 adds durable Paystack refund operations, automatic sandbox dispatch and reconciliation, and verified webhook updates. Local full and sequential partial refund flows have been exercised. Production policy values, staff sign-in/roles, live Paystack credentials, and production webhook monitoring still require operator configuration; live payment execution remains disabled.
+**Status:** Phases 1–4 deliver intake, investigation, human approval, and durable Paystack refund/reconciliation. Phase 5 adds fixed customer outcome emails, persisted delivery status, and case-level notification history in the internal CRM timeline. Email delivery requires Gmail OAuth send permission and is explicitly staff-triggered; an ambiguous send is not retried automatically. External CRM synchronization remains unconfigured. Production policy values, staff roles, payment credentials, and webhook monitoring still require operator configuration; live payment execution remains disabled.

@@ -67,6 +67,12 @@ enum OutboxStatus {
   DELIVERED
 }
 
+enum CustomerNotificationStatus {
+  SENDING
+  SENT
+  UNKNOWN
+}
+
 model User {
   id          String     @id @default(cuid())
   email       String     @unique
@@ -122,6 +128,25 @@ model SupportCase {
   evaluations   PolicyEvaluation[]
   approvals     Approval[]
   audits        AuditEvent[]
+  notifications CustomerNotification[]
+}
+
+model CustomerNotification {
+  id              String                     @id @default(cuid())
+  supportCaseId   String
+  idempotencyKey  String                     @unique
+  outcome         String
+  recipient       String
+  subject         String
+  body            String
+  status          CustomerNotificationStatus @default(SENDING)
+  gmailMessageId  String?
+  lastErrorCode   String?
+  createdAt       DateTime                   @default(now())
+  sentAt          DateTime?
+  supportCase     SupportCase                @relation(fields: [supportCaseId], references: [id])
+
+  @@index([supportCaseId, createdAt])
 }
 
 model EmailMessage {

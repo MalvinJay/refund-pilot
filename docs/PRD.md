@@ -348,10 +348,10 @@ Initial targets to validate during implementation:
 
 ### Phase 5 — Notifications and CRM
 
-- Customer email templates.
-- Verified-outcome notification rules.
-- Internal CRM/case timeline.
-- Optional external CRM adapter.
+- Customer notification uses fixed templates and is available only after a persisted verified outcome (`COMPLETED`, `FAILED`, or human `REJECTED`). An authenticated support agent or refund approver starts delivery from case detail; drafts or provider-pending states cannot be sent.
+- A unique case/outcome key prevents repeated sends. A Gmail send response records its message ID; a send error is marked `UNKNOWN` and requires reconciliation rather than blind retry.
+- The internal case detail is the CRM timeline: inbound messages, refund operations, decisions, and append-only audit events are visible together. Notification delivery is also recorded and audited.
+- External CRM synchronization remains an adapter boundary for a future provider decision; no external CRM is configured.
 
 ### Phase 6 — Hardening and release
 
