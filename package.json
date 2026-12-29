@@ -2,7 +2,7 @@
   "name": "refund-pilot",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@11.25.0",
+  "packageManager": "pnpm@8.15.9",
   "scripts": {
     "build": "pnpm -r build",
     "dev": "pnpm --parallel --filter @refund-pilot/api --filter @refund-pilot/dashboard dev",

@@ -87,7 +87,9 @@ export class DirectGmailService {
       data: { lastHistoryId: historyId },
     });
     if (unavailableMessages > 0)
-      console.warn('Gmail sync skipped messages no longer available', { count: unavailableMessages });
+      console.warn('Gmail sync skipped messages no longer available', {
+        count: unavailableMessages,
+      });
   }
 
   async sendCustomerEmail(input: { to: string; subject: string; body: string }): Promise<string> {
