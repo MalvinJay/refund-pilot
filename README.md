@@ -43,6 +43,6 @@ Next setup steps:
 
 ## Status
 
-**Stage:** Phase 5 notifications and CRM in progress
+**Stage:** Phase 5 complete; Phase 6 hardening and release next
 **Release target:** MVP  
-**Status:** Phases 1–4 deliver intake, investigation, human approval, and durable Paystack refund/reconciliation. Phase 5 adds fixed customer outcome emails, persisted delivery status, and case-level notification history in the internal CRM timeline. Email delivery requires Gmail OAuth send permission and is explicitly staff-triggered; an ambiguous send is not retried automatically. External CRM synchronization remains unconfigured. Production policy values, staff roles, payment credentials, and webhook monitoring still require operator configuration; live payment execution remains disabled.
+**Status:** Phases 1–5 deliver intake, investigation, human approval, durable Paystack refund/reconciliation, customer outcome emails, internal case history, and one-way HubSpot Support Pipeline ticket sync. Gmail delivery is staff-triggered; ambiguous sends are not retried automatically. HubSpot receives concise case summaries and outcomes only, and RefundPilot remains authoritative. Production policy values, staff roles, payment credentials, webhook monitoring, security review, observability, and deployment still require completion; live payment execution remains disabled.

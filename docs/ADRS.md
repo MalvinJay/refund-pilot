@@ -70,4 +70,11 @@ This document records material architectural decisions. Add new decisions rather
 - **Status:** Accepted
 - **Decision:** Keep case history and notification delivery in PostgreSQL; send fixed customer email templates only after a persisted completed/failed provider outcome or a human rejection. Staff explicitly trigger delivery. Use a unique case/outcome key and preserve ambiguous Gmail send results as `UNKNOWN` without automatic retry.
 - **Context:** A provider's pending/accepted response is not proof that a refund completed, and Gmail send has no safe idempotency key for ambiguous network failures.
-- **Consequences:** The internal CRM timeline remains the case, message, refund, and audit data exposed by the staff case-detail API. External CRM synchronization awaits a provider decision. Gmail OAuth credentials must include permission to send mail before this endpoint can be used.
+- **Consequences:** The internal CRM timeline remains the case, message, refund, and audit data exposed by the staff case-detail API. External CRM synchronization is covered separately in ADR-012. Gmail OAuth credentials must include permission to send mail before this endpoint can be used.
+
+## ADR-012: One-way HubSpot case synchronization
+
+- **Status:** Accepted
+- **Decision:** Synchronize RefundPilot cases to HubSpot Support Pipeline tickets using configured pipeline and stage identifiers. RefundPilot remains authoritative for policy, approval, and refund outcomes. HubSpot receives concise case summaries and outcomes, never full email bodies. Contacts are matched by exact normalized email and associated with tickets.
+- **Context:** The operator selected HubSpot and mapped new cases to New, cases awaiting customer information to Waiting on contact, active work to Waiting on us, and terminal outcomes to Closed.
+- **Consequences:** Ticket creation uses a stable RefundPilot case marker and a local ticket mapping for idempotent recovery. The integration uses contacts and tickets read/write scopes. HubSpot changes do not write back into RefundPilot.

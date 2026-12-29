@@ -351,7 +351,7 @@ Initial targets to validate during implementation:
 - Customer notification uses fixed templates and is available only after a persisted verified outcome (`COMPLETED`, `FAILED`, or human `REJECTED`). An authenticated support agent or refund approver starts delivery from case detail; drafts or provider-pending states cannot be sent.
 - A unique case/outcome key prevents repeated sends. A Gmail send response records its message ID; a send error is marked `UNKNOWN` and requires reconciliation rather than blind retry.
 - The internal case detail is the CRM timeline: inbound messages, refund operations, decisions, and append-only audit events are visible together. Notification delivery is also recorded and audited.
-- External CRM synchronization remains an adapter boundary for a future provider decision; no external CRM is configured.
+- External CRM synchronization uses a one-way HubSpot Support Pipeline adapter: create/match contact by exact email, one ticket per case with summary/outcome content only, and stage updates as the case progresses. RefundPilot remains authoritative for refund decisions.
 
 ### Phase 6 — Hardening and release
 

@@ -67,7 +67,6 @@ export function createApp(dependencies: AppDependencies): Express {
       const database = dependencies.database as typeof dependencies.database & { supportCase: any };
       const cases = await database.supportCase.findMany({
         orderBy: { createdAt: 'desc' },
-        take: 100,
         select: {
           id: true,
           subject: true,

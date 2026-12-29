@@ -12,6 +12,8 @@
     "sandbox:reconcile-refund": "tsx scripts/reconcile-paystack-sandbox-refund.ts",
     "sandbox:verify-idempotency": "tsx scripts/verify-paystack-sandbox-idempotency.ts",
     "recover:case": "tsx scripts/recover-manual-review-case.ts",
+    "hubspot:sync": "tsx scripts/sync-hubspot.ts",
+    "hubspot:status": "tsx scripts/hubspot-sync-status.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "lint": "tsc -p tsconfig.json --noEmit",

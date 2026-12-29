@@ -9,6 +9,7 @@ import { createEmailAnalysisQueue, createEmailAnalysisWorker, OutboxDispatcher }
 import { DirectGmailService } from './modules/gmail/service.js';
 import { CaseInvestigationService } from './modules/refund-domain/investigation.js';
 import { RefundOperationWorker } from './modules/payments/refund-operation-worker.js';
+import { HubSpotCaseSync } from './modules/hubspot/service.js';
 
 const database = new PrismaClient();
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
@@ -97,6 +98,29 @@ const gmailWatchTimer = directGmail
   : undefined;
 if (directGmail) void directGmail.renewWatch();
 
+const hubSpotSync = env.HUBSPOT_SERVICE_KEY
+  ? new HubSpotCaseSync(database, env.HUBSPOT_SERVICE_KEY, {
+      pipelineId: env.HUBSPOT_TICKET_PIPELINE_ID,
+      stages: {
+        new: env.HUBSPOT_TICKET_STAGE_NEW,
+        waitingOnContact: env.HUBSPOT_TICKET_STAGE_WAITING_ON_CONTACT,
+        waitingOnUs: env.HUBSPOT_TICKET_STAGE_WAITING_ON_US,
+        closed: env.HUBSPOT_TICKET_STAGE_CLOSED,
+      },
+    })
+  : undefined;
+const hubSpotSyncTimer = hubSpotSync
+  ? setInterval(
+      () =>
+        void hubSpotSync
+          .syncChangedCases()
+          .catch(() => console.error('HubSpot case sync cycle failed')),
+      15_000,
+    )
+  : undefined;
+if (hubSpotSync)
+  void hubSpotSync.syncChangedCases().catch(() => console.error('HubSpot case sync cycle failed'));
+
 const server = app.listen(env.API_PORT, () => {
   console.log(`RefundPilot API listening on port ${env.API_PORT}`);
 });
@@ -104,6 +128,7 @@ const server = app.listen(env.API_PORT, () => {
 async function close(): Promise<void> {
   server.close();
   clearInterval(outboxTimer);
+  if (hubSpotSyncTimer) clearInterval(hubSpotSyncTimer);
   if (gmailWatchTimer) clearInterval(gmailWatchTimer);
   await refundOperationWorker?.stop();
   await Promise.all([

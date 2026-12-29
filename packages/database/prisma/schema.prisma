@@ -129,6 +129,16 @@ model SupportCase {
   approvals     Approval[]
   audits        AuditEvent[]
   notifications CustomerNotification[]
+  hubSpotSync   HubSpotCaseSync?
+}
+
+model HubSpotCaseSync {
+  supportCaseId String      @id
+  ticketId      String?     @unique
+  lastSyncedAt  DateTime?
+  lastAttemptAt DateTime?
+  lastErrorCode String?
+  supportCase   SupportCase @relation(fields: [supportCaseId], references: [id], onDelete: Cascade)
 }
 
 model CustomerNotification {
