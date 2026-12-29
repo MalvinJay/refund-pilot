@@ -166,7 +166,8 @@ try {
   const server = createServer(app);
   await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Could not bind verification server.');
+  if (!address || typeof address === 'string')
+    throw new Error('Could not bind verification server.');
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {

@@ -13,7 +13,11 @@ type HubSpotCase = {
   emailAnalyses: { extraction: unknown }[];
   evaluations: { outcome: string }[];
   approvals: { decision: string; refundOperation: { status: string } | null }[];
-  hubSpotSync: { ticketId: string | null; lastSyncedAt: Date | null; lastAttemptAt: Date | null } | null;
+  hubSpotSync: {
+    ticketId: string | null;
+    lastSyncedAt: Date | null;
+    lastAttemptAt: Date | null;
+  } | null;
 };
 type SearchResponse = { results?: { id: string }[] };
 
@@ -28,7 +32,9 @@ function stageFor(status: CaseStatus, config: HubSpotConfig): string {
 function caseSummary(supportCase: HubSpotCase): string {
   const extraction = supportCase.emailAnalyses[0]?.extraction;
   const reason =
-    typeof extraction === 'object' && extraction !== null && 'reason' in extraction &&
+    typeof extraction === 'object' &&
+    extraction !== null &&
+    'reason' in extraction &&
     typeof extraction.reason === 'string'
       ? extraction.reason.trim().slice(0, 800)
       : '';
@@ -54,7 +60,9 @@ export class HubSpotCaseSync {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  async syncChangedCases(now = new Date()): Promise<{ candidates: number; synced: number; failed: number }> {
+  async syncChangedCases(
+    now = new Date(),
+  ): Promise<{ candidates: number; synced: number; failed: number }> {
     if (this.syncing) return { candidates: 0, synced: 0, failed: 0 };
     this.syncing = true;
     let synced = 0;
@@ -103,7 +111,10 @@ export class HubSpotCaseSync {
           });
           synced += 1;
         } catch (error) {
-          const code = error instanceof HubSpotApiError ? `hubspot_http_${error.status}` : 'hubspot_sync_failed';
+          const code =
+            error instanceof HubSpotApiError
+              ? `hubspot_http_${error.status}`
+              : 'hubspot_sync_failed';
           await this.database.hubSpotCaseSync.update({
             where: { supportCaseId: supportCase.id },
             data: { lastErrorCode: code },
@@ -121,7 +132,9 @@ export class HubSpotCaseSync {
   private async syncOne(supportCase: HubSpotCase): Promise<void> {
     const subject = `[RefundPilot ${supportCase.id}] ${supportCase.subject}`.slice(0, 250);
     const ticketId =
-      supportCase.hubSpotSync?.ticketId ?? (await this.findTicket(subject)) ?? (await this.createTicket(subject, supportCase));
+      supportCase.hubSpotSync?.ticketId ??
+      (await this.findTicket(subject)) ??
+      (await this.createTicket(subject, supportCase));
     if (supportCase.customer?.email) {
       const contactId = await this.findOrCreateContact(supportCase.customer.email);
       await this.request(
@@ -146,7 +159,8 @@ export class HubSpotCaseSync {
       }),
     })) as SearchResponse;
     const matches = result.results ?? [];
-    if (matches.length > 1) throw new Error('Multiple HubSpot tickets match a RefundPilot case marker');
+    if (matches.length > 1)
+      throw new Error('Multiple HubSpot tickets match a RefundPilot case marker');
     return matches[0]?.id ?? null;
   }
 
@@ -166,7 +180,11 @@ export class HubSpotCaseSync {
     return result.id;
   }
 
-  private async updateTicket(ticketId: string, subject: string, supportCase: HubSpotCase): Promise<void> {
+  private async updateTicket(
+    ticketId: string,
+    subject: string,
+    supportCase: HubSpotCase,
+  ): Promise<void> {
     await this.request(`/crm/v3/objects/tickets/${ticketId}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -185,7 +203,9 @@ export class HubSpotCaseSync {
     const result = (await this.request('/crm/v3/objects/contacts/search', {
       method: 'POST',
       body: JSON.stringify({
-        filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: normalizedEmail }] }],
+        filterGroups: [
+          { filters: [{ propertyName: 'email', operator: 'EQ', value: normalizedEmail }] },
+        ],
         properties: ['email'],
         limit: 2,
       }),

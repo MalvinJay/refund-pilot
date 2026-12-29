@@ -4,14 +4,14 @@ Use these procedures with the staff-authenticated ops snapshot at `GET /api/v1/o
 
 ## Alert signals
 
-| Alert / symptom | Meaning | First response |
-| ---- | ---- | ---- |
-| `refund_needs_attention` | Durable refund stopped for human review | Open case/refund operation; reconcile with Paystack before any resubmit |
-| `refund_pending_reconciliation` | Timeout or ambiguous provider outcome | Wait for worker lookup/webhook; do not create a second refund |
-| `notification_outcome_unknown` | Gmail send did not confirm delivery | Check mailbox / Gmail API; never blind-retry the same outcome key |
-| `refund_worker_unhealthy` | Poll loop stalled or process crashed | Restart API/worker process; confirm readiness recovers |
-| `refund_work_queued_while_execution_disabled` | Approved refunds waiting with execution off | Expected in locked environments; enable only after gates |
-| Rising `webhook.signature_rejected` | Bad secret, replay tooling, or attacker | Rotate/verify `PAYSTACK_SECRET_KEY`; confirm webhook URL |
+| Alert / symptom                               | Meaning                                     | First response                                                          |
+| --------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
+| `refund_needs_attention`                      | Durable refund stopped for human review     | Open case/refund operation; reconcile with Paystack before any resubmit |
+| `refund_pending_reconciliation`               | Timeout or ambiguous provider outcome       | Wait for worker lookup/webhook; do not create a second refund           |
+| `notification_outcome_unknown`                | Gmail send did not confirm delivery         | Check mailbox / Gmail API; never blind-retry the same outcome key       |
+| `refund_worker_unhealthy`                     | Poll loop stalled or process crashed        | Restart API/worker process; confirm readiness recovers                  |
+| `refund_work_queued_while_execution_disabled` | Approved refunds waiting with execution off | Expected in locked environments; enable only after gates                |
+| Rising `webhook.signature_rejected`           | Bad secret, replay tooling, or attacker     | Rotate/verify `PAYSTACK_SECRET_KEY`; confirm webhook URL                |
 
 ## Refund `NEEDS_ATTENTION`
 

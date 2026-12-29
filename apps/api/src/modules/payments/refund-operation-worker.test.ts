@@ -30,9 +30,7 @@ function createDatabase(operation: Operation) {
     $queryRaw: vi.fn().mockResolvedValue([{ id: operation.id }]),
   };
   const database = {
-    $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
-      callback(tx),
-    ),
+    $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
     refundOperation,
     supportCase,
     auditEvent,

@@ -44,7 +44,8 @@ if (!event || !allowedEvents.has(event)) {
   throw new Error(`--event must be one of: ${[...allowedEvents].join(', ')}`);
 }
 if (!reference) throw new Error('--reference is required (providerRefundReference).');
-if (!amount || !/^\d+$/.test(amount)) throw new Error('--amount must be a positive integer in minor units.');
+if (!amount || !/^\d+$/.test(amount))
+  throw new Error('--amount must be a positive integer in minor units.');
 
 const status = event.replace(/^refund\./, '');
 const payload = {

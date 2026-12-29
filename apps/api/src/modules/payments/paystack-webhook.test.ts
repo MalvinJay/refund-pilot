@@ -27,9 +27,7 @@ function createDatabaseMock(operation: OperationRow | undefined) {
   const tx = { refundOperation, supportCase, auditEvent, $executeRawUnsafe: executeRawUnsafe };
   const database = {
     $queryRaw: vi.fn(),
-    $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
-      callback(tx),
-    ),
+    $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
     refundOperation,
     supportCase,
     auditEvent,

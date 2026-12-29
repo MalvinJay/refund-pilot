@@ -31,10 +31,7 @@ describe('customer notification failure injection', () => {
         }),
       },
       customerNotification: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce(existing),
+        findUnique: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(existing),
         create: vi.fn().mockResolvedValue({
           id: 'notif-1',
           supportCaseId: 'case-1',

@@ -10,36 +10,36 @@ Controls for staff OIDC, RBAC on financial decisions, Paystack HMAC webhooks, Pu
 
 ## Inventory (existing controls)
 
-| Area | Status | Location |
-| ---- | ------ | -------- |
-| Staff Google OIDC + provisioned users | Present | `apps/api/src/modules/staff-auth/middleware.ts` |
-| Refund-approver RBAC + identity attestation | Present | `apps/api/src/modules/approvals/service.ts`, `refund-domain/authorization.ts` |
-| Helmet + `x-powered-by` disabled | Present | `apps/api/src/app.ts` |
-| Paystack webhook HMAC (raw body, timing-safe) | Present | `apps/api/src/modules/payments/paystack-webhook.ts` |
-| Gmail Pub/Sub OIDC audience + service account | Present | `apps/api/src/modules/gmail/service.ts` |
-| Integration API key (timing-safe) | Present | `apps/api/src/modules/email-intake/router.ts` |
-| Zod validation on decisions / intake / webhooks | Present | approval, intake, webhook routers |
-| `sk_test_` / `sk_live_` + local DB guards | Present | `apps/api/src/config.ts` |
-| Guarded `ALLOW_*` operator CLIs | Present | `apps/api/scripts/*` |
-| Prompt-injection resistant AI instructions + schema | Present | `apps/api/src/modules/email-analysis/analyzer.ts` |
-| Pino redaction of Authorization / Cookie | Present | `apps/api/src/app.ts` |
-| Append-only audit events | Present | domain services |
+| Area                                                | Status  | Location                                                                      |
+| --------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| Staff Google OIDC + provisioned users               | Present | `apps/api/src/modules/staff-auth/middleware.ts`                               |
+| Refund-approver RBAC + identity attestation         | Present | `apps/api/src/modules/approvals/service.ts`, `refund-domain/authorization.ts` |
+| Helmet + `x-powered-by` disabled                    | Present | `apps/api/src/app.ts`                                                         |
+| Paystack webhook HMAC (raw body, timing-safe)       | Present | `apps/api/src/modules/payments/paystack-webhook.ts`                           |
+| Gmail Pub/Sub OIDC audience + service account       | Present | `apps/api/src/modules/gmail/service.ts`                                       |
+| Integration API key (timing-safe)                   | Present | `apps/api/src/modules/email-intake/router.ts`                                 |
+| Zod validation on decisions / intake / webhooks     | Present | approval, intake, webhook routers                                             |
+| `sk_test_` / `sk_live_` + local DB guards           | Present | `apps/api/src/config.ts`                                                      |
+| Guarded `ALLOW_*` operator CLIs                     | Present | `apps/api/scripts/*`                                                          |
+| Prompt-injection resistant AI instructions + schema | Present | `apps/api/src/modules/email-analysis/analyzer.ts`                             |
+| Pino redaction of Authorization / Cookie            | Present | `apps/api/src/app.ts`                                                         |
+| Append-only audit events                            | Present | domain services                                                               |
 
 ## Findings and remediation
 
-| Severity | Finding | Remediation |
-| -------- | ------- | ----------- |
-| High | No rate limits on webhook / Gmail integration endpoints | Added IP rate limiters (`apps/api/src/http/rate-limit.ts`); wired on Paystack webhook and Gmail routes |
-| High | Open CORS in all environments | `DASHBOARD_ORIGINS` config; required in production (`config.ts`, `http/cors.ts`) |
-| Medium | No HTTP correlation ID | `x-correlation-id` middleware + pino custom prop (`http/correlation.ts`) |
-| Medium | Unhandled errors could leak details | Central sanitized error handler (`http/error-handler.ts`) |
-| Medium | Gmail push auth/payload failures used generic `next(error)` | Typed `PubSubAuthenticationError` / `PubSubPayloadError` with stable codes |
-| Low | Integration key not in pino redact list | Added `req.headers.x-integration-key` |
-| Accepted | CSRF | N/A for bearer-token GIS auth (no cookie session) |
-| Accepted | Case list/detail for any provisioned staff | Intentional for support workflow; financial mutations remain role-gated |
-| Open | Production secret manager / TLS termination | Deployment concern — document in runbooks; not application-code |
-| Open | Retention / deletion policy for email bodies | Still an open PRD question; no automated purge yet |
-| Open | External metrics / alerting backends (Datadog, CloudWatch, etc.) | In-process counters + `GET /api/v1/ops/snapshot` ship for demo; wire host backends at deploy time |
+| Severity | Finding                                                          | Remediation                                                                                            |
+| -------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| High     | No rate limits on webhook / Gmail integration endpoints          | Added IP rate limiters (`apps/api/src/http/rate-limit.ts`); wired on Paystack webhook and Gmail routes |
+| High     | Open CORS in all environments                                    | `DASHBOARD_ORIGINS` config; required in production (`config.ts`, `http/cors.ts`)                       |
+| Medium   | No HTTP correlation ID                                           | `x-correlation-id` middleware + pino custom prop (`http/correlation.ts`)                               |
+| Medium   | Unhandled errors could leak details                              | Central sanitized error handler (`http/error-handler.ts`)                                              |
+| Medium   | Gmail push auth/payload failures used generic `next(error)`      | Typed `PubSubAuthenticationError` / `PubSubPayloadError` with stable codes                             |
+| Low      | Integration key not in pino redact list                          | Added `req.headers.x-integration-key`                                                                  |
+| Accepted | CSRF                                                             | N/A for bearer-token GIS auth (no cookie session)                                                      |
+| Accepted | Case list/detail for any provisioned staff                       | Intentional for support workflow; financial mutations remain role-gated                                |
+| Open     | Production secret manager / TLS termination                      | Deployment concern — document in runbooks; not application-code                                        |
+| Open     | Retention / deletion policy for email bodies                     | Still an open PRD question; no automated purge yet                                                     |
+| Open     | External metrics / alerting backends (Datadog, CloudWatch, etc.) | In-process counters + `GET /api/v1/ops/snapshot` ship for demo; wire host backends at deploy time      |
 
 ## Test coverage (security-relevant)
 

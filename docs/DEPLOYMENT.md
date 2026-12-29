@@ -2,16 +2,16 @@
 
 ## Environment matrix
 
-| Concern | Local / demo | Production |
-| ---- | ---- | ---- |
-| `NODE_ENV` | `development` | `production` |
-| Database | Docker Compose `refundpilot` | Managed PostgreSQL |
-| Redis | Docker Compose | Managed Redis |
-| `DASHBOARD_ORIGINS` | `http://localhost:5173` | Exact dashboard origin(s); required |
-| Paystack key | `sk_test_…` | `sk_live_…` only after gates |
-| `PAYSTACK_REFUND_EXECUTION_ENABLED` | `true` for sandbox demos | `false` until signed off |
-| Secrets | Local ignored `.env` | Secret manager / host env |
-| CORS / TLS | Dev defaults | Terminate TLS at load balancer; locked origins |
+| Concern                             | Local / demo                 | Production                                     |
+| ----------------------------------- | ---------------------------- | ---------------------------------------------- |
+| `NODE_ENV`                          | `development`                | `production`                                   |
+| Database                            | Docker Compose `refundpilot` | Managed PostgreSQL                             |
+| Redis                               | Docker Compose               | Managed Redis                                  |
+| `DASHBOARD_ORIGINS`                 | `http://localhost:5173`      | Exact dashboard origin(s); required            |
+| Paystack key                        | `sk_test_…`                  | `sk_live_…` only after gates                   |
+| `PAYSTACK_REFUND_EXECUTION_ENABLED` | `true` for sandbox demos     | `false` until signed off                       |
+| Secrets                             | Local ignored `.env`         | Secret manager / host env                      |
+| CORS / TLS                          | Dev defaults                 | Terminate TLS at load balancer; locked origins |
 
 Copy from `.env.example`. Do not commit real secrets.
 

@@ -16,9 +16,7 @@ export const METRIC_NAMES = [
 export type MetricName = (typeof METRIC_NAMES)[number];
 
 export class ProcessMetrics {
-  private readonly counters = new Map<MetricName, number>(
-    METRIC_NAMES.map((name) => [name, 0]),
-  );
+  private readonly counters = new Map<MetricName, number>(METRIC_NAMES.map((name) => [name, 0]));
 
   increment(name: MetricName, by = 1): void {
     this.counters.set(name, (this.counters.get(name) ?? 0) + by);

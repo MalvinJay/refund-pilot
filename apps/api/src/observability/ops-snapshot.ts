@@ -17,10 +17,7 @@ export type OpsSnapshot = {
 };
 
 export async function buildOpsSnapshot(
-  database: Pick<
-    PrismaClient,
-    'refundOperation' | 'customerNotification' | 'supportCase'
-  >,
+  database: Pick<PrismaClient, 'refundOperation' | 'customerNotification' | 'supportCase'>,
   options: {
     refundExecutionEnabled: boolean;
     refundWorkerHealthy: boolean;

@@ -320,7 +320,8 @@ export class RefundOperationWorker {
         });
       }
       if (status !== current.status) {
-        if (status === RefundOperationStatus.COMPLETED) processMetrics.increment('refund.completed');
+        if (status === RefundOperationStatus.COMPLETED)
+          processMetrics.increment('refund.completed');
         else if (status === RefundOperationStatus.FAILED) processMetrics.increment('refund.failed');
         else if (status === RefundOperationStatus.NEEDS_ATTENTION)
           processMetrics.increment('refund.needs_attention');

@@ -165,9 +165,7 @@ describe('refund approval decisions', () => {
 
   it('blocks a second approval while a nonterminal refund operation is active', async () => {
     const { database, tx } = setup();
-    tx.approval.findMany.mockResolvedValueOnce([
-      { refundOperation: { status: 'PROCESSING' } },
-    ]);
+    tx.approval.findMany.mockResolvedValueOnce([{ refundOperation: { status: 'PROCESSING' } }]);
     await expect(
       decideOnRefund(database as never, input, { id: 'approver-1', roles: ['refund_approver'] }),
     ).rejects.toMatchObject({ code: 'transaction_has_active_approval' });
