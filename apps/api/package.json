@@ -11,6 +11,8 @@
     "sandbox:refund": "tsx scripts/validate-paystack-sandbox-refund.ts",
     "sandbox:reconcile-refund": "tsx scripts/reconcile-paystack-sandbox-refund.ts",
     "sandbox:verify-idempotency": "tsx scripts/verify-paystack-sandbox-idempotency.ts",
+    "sandbox:inject-webhook": "tsx scripts/inject-paystack-webhook.ts",
+    "sandbox:verify-webhooks": "tsx scripts/verify-paystack-webhook-lifecycle.ts",
     "recover:case": "tsx scripts/recover-manual-review-case.ts",
     "hubspot:sync": "tsx scripts/sync-hubspot.ts",
     "hubspot:status": "tsx scripts/hubspot-sync-status.ts",
