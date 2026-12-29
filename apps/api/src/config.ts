@@ -11,6 +11,8 @@ const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
+  /** Comma-separated browser origins allowed to call the dashboard API (required in production). */
+  DASHBOARD_ORIGINS: z.string().optional(),
   PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
   HUBSPOT_SERVICE_KEY: z.string().min(1).optional(),
   HUBSPOT_TICKET_PIPELINE_ID: z.string().min(1).default('0'),
@@ -34,6 +36,16 @@ const environmentSchema = z.object({
 });
 
 export const env = environmentSchema.parse(process.env);
+
+if (env.NODE_ENV === 'production') {
+  const origins = (env.DASHBOARD_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (origins.length === 0) {
+    throw new Error('Production requires DASHBOARD_ORIGINS with at least one allowed origin.');
+  }
+}
 
 if (env.PAYSTACK_REFUND_EXECUTION_ENABLED === 'true') {
   if (!env.PAYSTACK_SECRET_KEY) throw new Error('Refund execution requires PAYSTACK_SECRET_KEY.');

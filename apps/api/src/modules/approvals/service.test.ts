@@ -162,4 +162,24 @@ describe('refund approval decisions', () => {
     ).rejects.toMatchObject({ code: 'decision_amount_mismatch' });
     expect(tx.approval.create).not.toHaveBeenCalled();
   });
+
+  it('blocks a second approval while a nonterminal refund operation is active', async () => {
+    const { database, tx } = setup();
+    tx.approval.findMany.mockResolvedValueOnce([
+      { refundOperation: { status: 'PROCESSING' } },
+    ]);
+    await expect(
+      decideOnRefund(database as never, input, { id: 'approver-1', roles: ['refund_approver'] }),
+    ).rejects.toMatchObject({ code: 'transaction_has_active_approval' });
+    expect(tx.approval.create).not.toHaveBeenCalled();
+  });
+
+  it('treats duplicate approval clicks with a stale case version as a conflict', async () => {
+    const { database, tx } = setup();
+    tx.supportCase.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      decideOnRefund(database as never, input, { id: 'approver-1', roles: ['refund_approver'] }),
+    ).rejects.toMatchObject({ code: 'stale_case_version' });
+    expect(tx.approval.create).not.toHaveBeenCalled();
+  });
 });

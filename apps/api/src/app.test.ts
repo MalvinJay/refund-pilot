@@ -1,13 +1,17 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
+import { createRateLimiters } from './http/rate-limit.js';
 import { EmailIntakeService } from './modules/email-intake/service.js';
+
+const noRateLimit = { rateLimiters: createRateLimiters({ enabled: false }) };
 
 describe('health endpoints', () => {
   it('returns live without dependency checks', async () => {
     const app = createApp({
       database: { $queryRaw: vi.fn() } as never,
       redis: { ping: vi.fn() } as never,
+      ...noRateLimit,
     });
 
     await request(app).get('/api/v1/health/live').expect(200, { status: 'ok' });
@@ -17,6 +21,7 @@ describe('health endpoints', () => {
     const app = createApp({
       database: { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) } as never,
       redis: { ping: vi.fn().mockResolvedValue('PONG') } as never,
+      ...noRateLimit,
     });
 
     await request(app).get('/api/v1/health/ready').expect(200);
@@ -26,6 +31,7 @@ describe('health endpoints', () => {
     const app = createApp({
       database: { $queryRaw: vi.fn().mockRejectedValue(new Error('offline')) } as never,
       redis: { ping: vi.fn() } as never,
+      ...noRateLimit,
     });
 
     await request(app).get('/api/v1/health/ready').expect(503, { status: 'unavailable' });
@@ -37,6 +43,7 @@ describe('staff-protected dashboard endpoints', () => {
     const app = createApp({
       database: { $queryRaw: vi.fn(), supportCase: { findMany: vi.fn() } } as never,
       redis: { ping: vi.fn() } as never,
+      ...noRateLimit,
     });
 
     await request(app)
@@ -51,6 +58,7 @@ describe('Gmail intake endpoint', () => {
   const app = createApp({
     database: { $queryRaw: vi.fn() } as never,
     redis: { ping: vi.fn() } as never,
+    ...noRateLimit,
     gmailIntake: {
       serviceKey: 'test-integration-key-with-at-least-32-chars',
       service: intakeService,

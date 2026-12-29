@@ -1,4 +1,5 @@
 import { CaseStatus, Prisma, PrismaClient, RefundOperationStatus } from '@refund-pilot/database';
+import { processMetrics } from '../../observability/metrics.js';
 
 type ProviderRefund = {
   id?: number | string;
@@ -73,6 +74,11 @@ export class RefundOperationWorker {
     if (this.timer) return;
     void this.poll();
     this.timer = setInterval(() => void this.poll(), intervalMs);
+  }
+
+  /** Single poll cycle for tests and manual recovery without starting the interval. */
+  async runOnce(): Promise<void> {
+    await this.poll();
   }
 
   isHealthy(): boolean {
@@ -313,6 +319,12 @@ export class RefundOperationWorker {
           },
         });
       }
+      if (status !== current.status) {
+        if (status === RefundOperationStatus.COMPLETED) processMetrics.increment('refund.completed');
+        else if (status === RefundOperationStatus.FAILED) processMetrics.increment('refund.failed');
+        else if (status === RefundOperationStatus.NEEDS_ATTENTION)
+          processMetrics.increment('refund.needs_attention');
+      }
     });
   }
 
@@ -353,6 +365,7 @@ export class RefundOperationWorker {
           },
         });
       }
+      processMetrics.increment('refund.retry_scheduled');
     });
   }
 
@@ -388,6 +401,7 @@ export class RefundOperationWorker {
             metadata: { errorCode },
           },
         });
+      processMetrics.increment('refund.needs_attention');
     });
   }
 }

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@refund-pilot/database';
 import { Router, type RequestHandler } from 'express';
+import { processMetrics } from '../../observability/metrics.js';
 
 type Sender = (input: { to: string; subject: string; body: string }) => Promise<string>;
 
@@ -94,6 +95,7 @@ export function createCustomerNotificationRouter(
               metadata: { outcome, gmailMessageId },
             },
           });
+          processMetrics.increment('notification.sent');
           return response.status(201).json({ notification: sent, duplicate: false });
         } catch {
           const unknown = await database.customerNotification.update({
@@ -111,6 +113,7 @@ export function createCustomerNotificationRouter(
               metadata: { outcome },
             },
           });
+          processMetrics.increment('notification.unknown');
           return response
             .status(502)
             .json({ notification: unknown, code: 'notification_outcome_unknown' });

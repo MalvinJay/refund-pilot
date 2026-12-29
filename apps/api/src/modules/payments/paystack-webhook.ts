@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { CaseStatus, Prisma, PrismaClient, RefundOperationStatus } from '@refund-pilot/database';
-import express, { Router } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
+import { processMetrics } from '../../observability/metrics.js';
 
 const webhookSchema = z
   .object({ event: z.string().min(1).max(100), data: z.record(z.string(), z.unknown()) })
@@ -71,22 +72,28 @@ function canApply(current: RefundOperationStatus, incoming: RefundOperationStatu
 export function createPaystackWebhookRouter(
   database: PrismaClient,
   secretKey: string | undefined,
+  rateLimit?: RequestHandler,
 ): Router {
   const router = Router();
-  router.post(
-    '/api/v1/webhooks/payments/paystack',
+  const handlers: RequestHandler[] = [];
+  if (rateLimit) handlers.push(rateLimit);
+  handlers.push(
     express.raw({ type: 'application/json', limit: '1mb' }),
     async (request, response, next) => {
       if (!secretKey) return response.status(503).json({ code: 'paystack_webhook_not_configured' });
       if (!Buffer.isBuffer(request.body))
         return response.status(400).json({ code: 'invalid_webhook_body' });
       const signature = request.header('x-paystack-signature');
-      if (!signature || !/^[\da-f]{128}$/i.test(signature))
+      if (!signature || !/^[\da-f]{128}$/i.test(signature)) {
+        processMetrics.increment('webhook.signature_rejected');
         return response.status(401).json({ code: 'invalid_webhook_signature' });
+      }
       const expected = createHmac('sha512', secretKey).update(request.body).digest();
       const received = Buffer.from(signature, 'hex');
-      if (received.length !== expected.length || !timingSafeEqual(received, expected))
+      if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+        processMetrics.increment('webhook.signature_rejected');
         return response.status(401).json({ code: 'invalid_webhook_signature' });
+      }
 
       let decoded: unknown;
       try {
@@ -230,16 +237,24 @@ export function createPaystackWebhookRouter(
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
+        if (result) {
+          if (result.duplicate) processMetrics.increment('webhook.duplicate');
+          else if (result.processed) processMetrics.increment('webhook.processed');
+          else processMetrics.increment('webhook.ignored');
+        }
         return response.status(200).json(result);
       } catch (error) {
         if (typeof error === 'object' && error !== null && 'code' in error) {
           const candidate = error as { code?: unknown; meta?: { code?: unknown } };
-          if (candidate.code === 'P2002' || candidate.meta?.code === '23505')
+          if (candidate.code === 'P2002' || candidate.meta?.code === '23505') {
+            processMetrics.increment('webhook.duplicate');
             return response.status(200).json({ duplicate: true, processed: false });
+          }
         }
         next(error);
       }
     },
   );
+  router.post('/api/v1/webhooks/payments/paystack', ...handlers);
   return router;
 }

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { gmailEventSchema } from '@refund-pilot/contracts';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { EmailIntakeService } from './service.js';
 
@@ -17,10 +17,12 @@ function hasValidServiceKey(provided: string | undefined, expected: string): boo
 export function createGmailIntakeRouter(options: {
   serviceKey: string;
   service: EmailIntakeService;
+  rateLimit?: RequestHandler;
 }): Router {
   const router = Router();
-
-  router.post('/api/v1/integrations/gmail/events', async (request, response, next) => {
+  const handlers: RequestHandler[] = [];
+  if (options.rateLimit) handlers.push(options.rateLimit);
+  handlers.push(async (request, response, next) => {
     if (!hasValidServiceKey(request.header('x-integration-key'), options.serviceKey)) {
       response.status(401).json({ code: 'service_authentication_required' });
       return;
@@ -38,6 +40,7 @@ export function createGmailIntakeRouter(options: {
       next(error);
     }
   });
+  router.post('/api/v1/integrations/gmail/events', ...handlers);
 
   return router;
 }

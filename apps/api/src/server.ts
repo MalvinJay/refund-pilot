@@ -2,6 +2,7 @@ import { PrismaClient } from '@refund-pilot/database';
 import { Redis } from 'ioredis';
 import { createApp } from './app.js';
 import { env } from './config.js';
+import { parseDashboardOrigins } from './http/cors.js';
 import { EmailIntakeService } from './modules/email-intake/service.js';
 import { EmailAnalysisService } from './modules/email-analysis/service.js';
 import { OpenAiEmailAnalyzer } from './modules/email-analysis/analyzer.js';
@@ -67,6 +68,8 @@ const app = createApp({
   refundWorkerHealthy: () => refundOperationWorker?.isHealthy() ?? false,
   staffGoogleClientId: env.STAFF_GOOGLE_CLIENT_ID,
   paystackSecretKey: env.PAYSTACK_SECRET_KEY,
+  dashboardOrigins: parseDashboardOrigins(env.DASHBOARD_ORIGINS),
+  isProduction: env.NODE_ENV === 'production',
   ...(env.INTEGRATION_API_KEY
     ? {
         gmailIntake: {

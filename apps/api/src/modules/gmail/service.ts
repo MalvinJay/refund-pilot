@@ -190,22 +190,45 @@ export class DirectGmailService {
   }
 }
 
+export class PubSubAuthenticationError extends Error {
+  readonly status = 401;
+  readonly code = 'pubsub_authentication_failed';
+  constructor() {
+    super('Pub/Sub authentication failed');
+    this.name = 'PubSubAuthenticationError';
+  }
+}
+
+export class PubSubPayloadError extends Error {
+  readonly status = 400;
+  readonly code = 'invalid_pubsub_payload';
+  constructor() {
+    super('Invalid Pub/Sub payload');
+    this.name = 'PubSubPayloadError';
+  }
+}
+
 export async function verifyPubSubPush(input: {
   authorization?: string;
   audience: string;
   serviceAccountEmail: string;
 }): Promise<void> {
   const token = input.authorization?.replace(/^Bearer\s+/i, '');
-  if (!token) throw new Error('Missing Pub/Sub OIDC token');
-  const ticket = await new OAuth2Client().verifyIdToken({
-    idToken: token,
-    audience: input.audience,
-  });
-  if (
-    ticket.getPayload()?.email !== input.serviceAccountEmail ||
-    ticket.getPayload()?.email_verified !== true
-  )
-    throw new Error('Unexpected Pub/Sub identity');
+  if (!token) throw new PubSubAuthenticationError();
+  try {
+    const ticket = await new OAuth2Client().verifyIdToken({
+      idToken: token,
+      audience: input.audience,
+    });
+    if (
+      ticket.getPayload()?.email !== input.serviceAccountEmail ||
+      ticket.getPayload()?.email_verified !== true
+    )
+      throw new PubSubAuthenticationError();
+  } catch (error) {
+    if (error instanceof PubSubAuthenticationError) throw error;
+    throw new PubSubAuthenticationError();
+  }
 }
 
 function parseAddress(header: string | undefined): string | undefined {

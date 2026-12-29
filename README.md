@@ -43,6 +43,6 @@ Next setup steps:
 
 ## Status
 
-**Stage:** Phase 5 complete; Phase 6 hardening and release next
+**Stage:** Phase 6 hardening in progress — security, failure-injection, ops snapshot/runbooks, deployment checklist; live Paystack execution still off
 **Release target:** MVP  
 **Status:** Phases 1–5 deliver intake, investigation, human approval, durable Paystack refund/reconciliation, customer outcome emails, internal case history, and one-way HubSpot Support Pipeline ticket sync. Gmail delivery is staff-triggered; ambiguous sends are not retried automatically. HubSpot receives concise case summaries and outcomes only, and RefundPilot remains authoritative. Production policy values, staff roles, payment credentials, webhook monitoring, security review, observability, and deployment still require completion; live payment execution remains disabled.

@@ -1,8 +1,11 @@
-import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import pinoHttpModule from 'pino-http';
 import { checkReadiness, type ReadinessDependencies } from './health.js';
+import { correlationMiddleware } from './http/correlation.js';
+import { createCorsMiddleware } from './http/cors.js';
+import { createErrorHandler } from './http/error-handler.js';
+import { createRateLimiters, type RateLimiters } from './http/rate-limit.js';
 import { createGmailIntakeRouter } from './modules/email-intake/router.js';
 import { EmailIntakeService } from './modules/email-intake/service.js';
 import { createDirectGmailRouter } from './modules/gmail/router.js';
@@ -11,9 +14,13 @@ import { createApprovalRouter } from './modules/approvals/router.js';
 import { createPaystackWebhookRouter } from './modules/payments/paystack-webhook.js';
 import { createStaffAuthentication } from './modules/staff-auth/middleware.js';
 import { createCustomerNotificationRouter } from './modules/notifications/router.js';
+import { createOpsRouter } from './modules/ops/router.js';
 import type { PrismaClient } from '@refund-pilot/database';
 
-const pinoHttp = pinoHttpModule as unknown as (options: { redact: string[] }) => RequestHandler;
+const pinoHttp = pinoHttpModule as unknown as (options: {
+  redact: string[];
+  customProps?: (request: express.Request) => Record<string, unknown>;
+}) => RequestHandler;
 
 type AppDependencies = ReadinessDependencies & {
   gmailIntake?: { serviceKey: string; service: EmailIntakeService };
@@ -27,26 +34,51 @@ type AppDependencies = ReadinessDependencies & {
   paystackSecretKey?: string;
   refundExecutionEnabled?: boolean;
   customerEmailSender?: (input: { to: string; subject: string; body: string }) => Promise<string>;
+  dashboardOrigins?: readonly string[];
+  rateLimiters?: RateLimiters;
+  isProduction?: boolean;
 };
 
 export function createApp(dependencies: AppDependencies): Express {
   const app = express();
+  const rateLimiters = dependencies.rateLimiters ?? createRateLimiters();
+  const isProduction = dependencies.isProduction ?? false;
+
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors());
-  app.use(pinoHttp({ redact: ['req.headers.authorization', 'req.headers.cookie'] }));
+  app.use(createCorsMiddleware(dependencies.dashboardOrigins ?? []));
+  app.use(correlationMiddleware());
+  app.use(
+    pinoHttp({
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.x-integration-key'],
+      customProps: (request) => ({ correlationId: request.correlationId }),
+    }),
+  );
   app.use(
     createPaystackWebhookRouter(
       dependencies.database as PrismaClient,
       dependencies.paystackSecretKey,
+      rateLimiters.webhook,
     ),
   );
   app.use(express.json({ limit: '1mb' }));
 
   if (dependencies.gmailIntake) {
-    app.use(createGmailIntakeRouter(dependencies.gmailIntake));
+    app.use(
+      createGmailIntakeRouter({
+        ...dependencies.gmailIntake,
+        rateLimit: rateLimiters.integration,
+      }),
+    );
   }
-  if (dependencies.directGmail) app.use(createDirectGmailRouter(dependencies.directGmail));
+  if (dependencies.directGmail) {
+    app.use(
+      createDirectGmailRouter({
+        ...dependencies.directGmail,
+        rateLimit: rateLimiters.integration,
+      }),
+    );
+  }
 
   const staffDatabase = dependencies.database as typeof dependencies.database &
     Pick<PrismaClient, 'user'>;
@@ -160,6 +192,13 @@ export function createApp(dependencies: AppDependencies): Express {
       ),
     );
 
+  app.use(
+    createOpsRouter(dependencies.database as PrismaClient, staffAuthentication, {
+      refundExecutionEnabled: dependencies.refundExecutionEnabled ?? false,
+      refundWorkerHealthy: dependencies.refundWorkerHealthy ?? (() => false),
+    }),
+  );
+
   app.get('/api/v1/health/live', (_request, response) => {
     response.status(200).json({ status: 'ok' });
   });
@@ -172,6 +211,8 @@ export function createApp(dependencies: AppDependencies): Express {
       response.status(503).json({ status: 'unavailable' });
     }
   });
+
+  app.use(createErrorHandler(isProduction));
 
   return app;
 }
